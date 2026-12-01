@@ -109,6 +109,22 @@ function finish(S, roomId) { E.roomNext(S, roomId); E.roomNext(S, roomId); } // 
   const e = E.etas(S, q, "9:00");
   ok(e.blood === 540 && e.consult === 565, "before arrival: blood at 9:00, consult after the 20 min gap: " + JSON.stringify(e));
 }
+// --- itinerary from the booking clerk ---
+{
+  const S = floor(540);
+  const p = E.addVisit(S, { id: "p", call: "B-p", types: ["blood"], dueAt: 540 });
+  const it = { arrive: 600, strict: true, note: "Bring your inhaler", steps: [{ type: "xray", start: 610, end: 620 }, { type: "ecg", start: 625, end: 635 }, { type: "consult", start: 640, end: 655 }] };
+  ok(E.setItinerary(S, "p", it) && p.steps.map(s => s.type).join() === "ecg,xray,consult" && p.arriveBy === "10:00" && p.dueAt === 600, "itinerary replaces the steps and sets the arrival time");
+  S.now = 600; E.checkIn(S, "p");
+  ok(p.cur === "x1" && E.lockReason(S, p, "ecg") === "After X-ray (your itinerary)", "fixed order: called to the first step; the next waits for it");
+  ok(!E.setItinerary(S, "p", it), "no itinerary changes after check-in");
+  const q = E.addVisit(S, { id: "q", call: "B-q", types: ["xray"], dueAt: 600 });
+  E.setItinerary(S, "q", { arrive: 600, strict: false, steps: [{ type: "ecg", start: 610, end: 620 }, { type: "xray", start: 625, end: 635 }] });
+  E.checkIn(S, "q");
+  ok(q.cur === "e1", "flexible order: called to whatever is free first (X-ray busy, so ECG)");
+  ok(E.lockReason(S, q, "xray") === "", "flexible order puts no hold on later steps");
+}
+
 // --- on deck: one patient waiting at each busy room ---
 {
   const S = ED.newState(540), v = (id, types, t) => { const p = ED.addVisit(S, { id, call: "B-" + id, types }); S.now = t; ED.checkIn(S, id); return p; };

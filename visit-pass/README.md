@@ -62,6 +62,7 @@ out of a site in any of three ways:
 | `flow` | `views/flow.js` | Slot IQ Flow | Live floor: animated engine view, drag-and-drop board, every clinic worst first | — |
 | `journeys` | `views/journeys.js` | Slot IQ Flow | **Patients**: each visit as a line of stops, search by name, reference or number | — |
 | `booking` | `views/booking.js` | Slot IQ Book | Clerk books every appointment on a request form as one visit | — |
+| `itinerary` | `views/itinerary.js` | Slot IQ Book | **Itinerary**: the booking clerk plans a patient's day before arrival: steps, order (only orders the visit rules allow), arrival and planned times, notes per step and to the patient, and "keep this exact order" (fixed) or a guide (flexible). Sent to the pass | `pass` for the patient side |
 | `selfbook` | `views/selfbook.js` | Slot IQ Book | **Pick-your-time invitations** for imaging and other exams not open to the public: staff send one patient a private link, the patient picks a time that fits every exam | `pass` for the patient side |
 | `kiosk` | `views/kiosk.js` | Slot IQ Arrive | Entrance kiosk and door scanners, including the wrong-door case | — |
 | `display` | `views/display.js` | Slot IQ Arrive | Waiting room display: numbers, never names. Now calling (live calls plus the last few minutes), On deck per room, up next, notices. Labels and colours per site (`display.labels`, `display.theme`) | — |
@@ -157,6 +158,7 @@ Set `mode: "api"` in `config.js` and implement these routes. Method names match 
 | `bump(pid, type)` | `POST /visit-api/visits/{id}/bump` `{type}` → `{ok, msg}` | `bump` |
 | `setRule(id, on)` | `PUT /visit-api/rules/{id}` `{on}` | `setRule` |
 | `message(pid, text)` | `POST /visit-api/visits/{id}/messages` `{text}` (preset texts only) | — |
+| `itinerary(pid, it)` | `PUT /visit-api/visits/{id}/itinerary` `{arrive, strict, note, steps:[{type,start,end,note}]}`, only before check-in | `setItinerary` |
 | `announce(text)` | `PUT /visit-api/announcement` `{text}` | — |
 | `survey(pid, answers)` | `POST /visit-api/visits/{id}/survey` | — |
 
@@ -249,6 +251,9 @@ What it must do:
   changes, and **when the clock passes a gap's end** (a scheduled job every
   minute, or a delayed job at `end + minutes`).
 - Wrong-door scans change nothing and return the right room.
+- **Itinerary with a fixed order** (`plan.strict`): each step is held until
+  the one before it is done ("After X (your itinerary)"). A flexible itinerary
+  is only a guide; the pooled queue decides as usual.
 
 The demo uses the clinic-day simulator for patients other than the demo
 patient. In production that file is not loaded.

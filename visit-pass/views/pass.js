@@ -9,7 +9,7 @@ var K = VP.kit, S = K.S, E = K.E, U = K.U, CFG = K.CFG, store = K.store, TYPES =
 var $ = K.$, ic = K.ic, btn = K.btn, names = K.names, plural = K.plural, toast = K.toast, say = K.say, qr = K.qr, chip = K.chip, hsh = K.hsh, esc = K.esc, fmt = K.fmt, mins = K.mins, stepOf = K.stepOf, patient = K.patient, room = K.room, lockReason = K.lockReason, eligible = K.eligible, estWait = K.estWait, etas = K.etas, refOf = K.refOf;
 var SITE = esc(CFG.site.name), FIRST = esc(CFG.demo.patientName.split(" ")[0]);
 /* Phone screen state (this device only). */
-var notif=null,lastState='',lastDeck='',lastRoom='',celebrated=false,feedOpen=false,openRow=null,wal=null,infoOpen=null;
+var notif=null,lastState='',lastDeck='',lastPlan='',lastRoom='',celebrated=false,feedOpen=false,openRow=null,wal=null,infoOpen=null;
 var sv={easy:0,wait:'',again:'',fix:{}};
 function svDoneNow(){return !!(S.me&&S.surveys.some(function(x){return x.pid===S.me.id;}));}
 function vlink(m){return CFG.site.passBaseUrl+m.token.slice(0,4)+'-'+m.token.slice(4);}
@@ -69,6 +69,11 @@ function track(){ // the patient's timeline, notifications and the finish celebr
     if(m.state==='waiting')note(m.steps.some(function(s){return eligible(m,s.type);})?'Wait here. We will call '+m.call+' when a room is ready.':'Break time. We will call you when your next appointment opens.');
     if(m.state==='finished')note('All done. You can go home.');
     lastState=m.state;openRow=null;if(m.state==='called'&&U.setg.ring)pushNotif(m.call+', it is your turn','Go to '+c.name+' · '+TYPES[c.type].where,'call');else if(m.state!=='called'&&notif&&notif.k==='call')notif=null;if(m.state==='called'||U.pscr==='code'||U.pscr==='journey'&&m.state==='finished'){U.pscr='visit';U.dirFor=null;}}
+  var pk=m.plan&&m.plan.itinerary?m.plan.arrive+'|'+m.plan.steps.map(function(x){return x.type+x.start;}).join(','):'';
+  if(pk!==lastPlan){ // the clerk sent or changed the itinerary
+    if(pk&&lastPlan!==null){var P=m.plan;(m.feed=m.feed||[]).unshift({t:S.now,x:'Your itinerary for today: '+P.steps.length+' appointment'+(P.steps.length===1?'':'s')+', arrive by '+fmt(P.arrive)+'. See My itinerary.',k:'go'});if(U.setg.ring)pushNotif('Your itinerary is ready','Arrive by '+fmt(P.arrive)+' · '+P.steps.map(function(x){return TYPES[x.type].name;}).join(', '),'staff');}
+    lastPlan=pk;
+  }
   if((m.deck||'')!==lastDeck){ // put on deck at a room: wait by its door, you are next
     lastDeck=m.deck||'';
     if(m.deck){var dr=room(m.deck);(m.feed=m.feed||[]).unshift({t:S.now,x:'You are on deck for '+dr.name+'. Please wait by the door. You are next.',k:'go'});openRow=null;
@@ -205,8 +210,10 @@ function phone(){
     if(m.state==='expected')rows+=row('arrive','Arrive and scan in','live','<span class="dot go">→</span>','<small>Arrive by</small>'+VP.arriveBy,
       box('arrive','Scan in when you arrive','called',[''+SITE+'',esc(CFG.site.address)],'',gmap));
     else rows+=row('arrive','Arrive and scan in','done','<span class="dot done">★</span>','Done',null);
-    m.steps.forEach(function(s,n){
-      var T=TYPES[s.type],r=room(s.room)||S.rooms.filter(function(x){return x.type===s.type;})[0],why=lockReason(m,s.type),t=eta[s.type]!=null?'<small>Arrive by</small>'+fmt(eta[s.type]):'';
+    // a clerk's itinerary sets the order and planned times shown before arrival
+    var IT=m.plan&&m.plan.itinerary?m.plan:null,itAt=function(t){return IT?IT.steps.map(function(x){return x.type;}).indexOf(t):0;};
+    (IT?m.steps.slice().sort(function(a,b){return itAt(a.type)-itAt(b.type);}):m.steps).forEach(function(s,n){
+      var T=TYPES[s.type],r=room(s.room)||S.rooms.filter(function(x){return x.type===s.type;})[0],why=lockReason(m,s.type),ip=IT&&m.state==='expected'?IT.steps[itAt(s.type)]:null,t=ip?'<small>Planned</small>'+fmt(ip.start):eta[s.type]!=null?'<small>Arrive by</small>'+fmt(eta[s.type]):'';
       var maplink='<button class="glink" data-a="dirfor" data-v="'+s.type+'">'+ic('pin')+'Map and directions</button>',where=[s.room?r.name:T.name,T.where+' · '+SITE+''];
       if(s.status==='done')rows+=row(s.type,T.name,'done','<span class="dot done">★</span>','Done',null);
       else if(s.status==='called')rows+=row(s.type,T.name,'live','<span class="dot go">→</span>','Now',box(s.type,'Your turn · go now','called',where,'',maplink));
@@ -216,7 +223,7 @@ function phone(){
       else{var w=estWait(m,s.type);rows+=row(s.type,T.name,s.type===auto?'next':'open','<span class="dot ready">'+(n+1)+'</span>',t,box(s.type,'Waiting · '+(w?'about '+w+' min':'you are next'),'ready',[T.name,T.where+' · we will call '+m.call],'',maplink));}
     });
     if(notif)h+='<button class="notif" data-a="notifx" data-v="" aria-label="Dismiss notification"><span class="wm">Slot<i>IQ</i></span><small>now</small><b>'+notif.a+'</b><span>'+notif.b+'</span></button>';
-    if(U.pscr==='journey')h+='<h2>My journey</h2><p class="sub">Every stop today, in order. Tap one to see where it is.</p><ul class="steps game">'+rows+'</ul>';
+    if(U.pscr==='journey')h+='<h2>'+(IT?'My itinerary':'My journey')+'</h2><p class="sub">Every stop today, in order. Tap one to see where it is.</p><ul class="steps game">'+rows+'</ul>';
     else if(fin){var st=VP.meStats();h+='<div class="now npic fin"><span class="ni">'+ic('star')+'</span><div><b>All done!</b><span>'+plural(st.n,'appointment')+' in '+mins(st.total)+'. You can go home.</span></div></div>'+rideBtn(m)+survey();}
     else{
       h+='<div class="pass top big"><div class="phd"><b>'+T9.t+'</b><span>'+passDate()+'</span></div><div class="qr">'+qr(m.token)+'</div><div><small>'+T9.n+'</small><div class="cn">'+m.call+'</div><small class="keep">'+T9.k+'</small><small class="pref">Ref '+refOf(m)+'</small>'+(wal==='added'?'<span class="walmini done">'+ic('wallet')+'✓ In Apple Wallet</span>':'<button class="walmini" data-a="wallet" data-v="">'+ic('wallet')+'Add to Apple Wallet</button>')+'</div></div>';
@@ -268,7 +275,7 @@ VP.component({
   before: track,
   scrollKey: function () { return U.pscr + "|" + (U.dirFor || "") + "|" + (S.me ? S.me.state + (S.me.cur || "") : ""); },
   after: function (el) { var cz = el.querySelector(".cz"); if (cz) cz.style.setProperty("--sd", (-(performance.now() / 1000 % 4)).toFixed(2) + "s"); },
-  reset: function () { notif = null; lastState = ""; lastDeck = ""; lastRoom = ""; celebrated = false; feedOpen = false; openRow = null; wal = null; infoOpen = null; ride = null; rideOpen = false; howOpen = false; accOpen = null; sv = { easy: 0, wait: "", again: "", fix: {} }; },
+  reset: function () { notif = null; lastState = ""; lastDeck = ""; lastPlan = ""; lastRoom = ""; celebrated = false; feedOpen = false; openRow = null; wal = null; infoOpen = null; ride = null; rideOpen = false; howOpen = false; accOpen = null; sv = { easy: 0, wait: "", again: "", fix: {} }; },
   actions: {
     dirfor: function (v) { U.dirFor = v || null; },
     notifx: function () { notif = null; },

@@ -14,15 +14,40 @@ const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fails++
   const S = f => page.evaluate(f);
 
   await page.goto(B + "#process");
-  await page.waitForSelector(".prl");
+  await page.waitForSelector(".prsteps");
   const nav = await page.locator(".snav button").allTextContents();
-  ok(nav.length === 8 && !nav.some(n => /Booking|Invitations|setup/i.test(n)), "staff app has only the agreed components, no booking: " + nav.join(" | "));
-  ok(await page.locator(".prl > li").count() === 11 && await page.locator(".prl .pr.same").count() === 2, "Your process: 11 steps from their description, 2 unchanged");
+  ok(nav.length === 9 && !nav.some(n => /Booking|Invitations|setup/i.test(n)), "staff app has only the agreed components, no booking: " + nav.join(" | "));
+  ok(await page.locator(".prsteps > li").count() === 12 && await page.locator(".prstep.same").count() === 2, "Your process: their 11 steps plus the itinerary, 2 unchanged");
+  ok((await page.locator(".prstage h4").allTextContents()).join("|") === "Before the visit|Arriving|In the clinic|Leaving", "steps grouped into four stages");
+  ok(await page.locator(".prslot .pri svg").count() === 12 && await page.locator(".prtoday .pri svg").count() === 12, "every step has icons on both bubbles");
+  await page.click('.prsee[data-v="kiosk"]');
+  ok(/kiosk/.test(await page.evaluate(() => location.hash)), "See it opens the matching screen");
+  await page.goto(B + "#process");
   ok(await page.locator('[data-a="aud"][data-v="video"]').count() === 0, "no video tab");
   const st = await S(() => ({ rooms: VP.S.rooms.length, types: VP.S.rooms.reduce((a, r) => (a[r.type] = (a[r.type] || 0) + 1, a), {}), pts: VP.S.patients.length, now: VP.E.fmt(VP.S.now) }));
   ok(st.rooms === 17 && st.types.review === 10 && st.types.echo === 2 && st.types.ecg === 2 && st.types.obs === 2 && st.types.imaging === 1, "17 rooms: 10 consulting, 2 echo, 2 ECG, 2 observation, 1 imaging suite");
   ok(st.pts >= 90 && st.pts <= 130, "two sessions of up to 60 patients (" + st.pts + " today)");
   ok(/^\d\d:\d\d$/.test(st.now), "24-hour clock (" + st.now + ")");
+
+  /* itinerary: the clerk plans the demo patient's day and sends it to the pass */
+  await page.goto(B + "#itinerary"); await page.reload();
+  ok(await page.locator(".itarr[disabled]").count() >= 2, "itinerary: moves that break a rule are switched off");
+  await page.click('[data-a="ittype"][data-v="echo"]');
+  await page.selectOption("#ita", "570");
+  await page.fill("#itn-review", "With the heart failure team");
+  await page.fill("#itnote", "Please bring your inhaler");
+  await page.click('[data-a="itstrict"]');
+  ok(/09:30/.test(await page.locator(".itch").textContent()) && /With the heart failure team/.test(await page.locator(".itline").textContent()), "preview shows arrival, planned times and step notes");
+  await page.click('[data-a="itsend"]');
+  const it = await S(() => ({ a: VP.S.me.arriveBy, o: VP.S.me.plan.steps.map(s => s.type).join(">"), st: VP.S.me.plan.strict, echo: !!VP.E.stepOf(VP.S.me, "echo") }));
+  ok(it.a === "09:30" && it.o === "obs>ecg>imaging>review" && it.st && !it.echo, "sent: arrival 09:30, order " + it.o + ", fixed order, echo removed");
+  await page.goto(B + "#pass");
+  await page.click('[data-a="pscr"][data-v="journey"]');
+  const ph = await page.locator(".phone").textContent();
+  ok(/My itinerary/.test(ph) && /Planned/.test(ph) && /09:40/.test(ph), "patient sees My itinerary with planned times");
+  await page.click('[data-a="pscr"][data-v="visit"]');
+  ok(/Please bring your inhaler/.test(await page.locator(".phone").textContent()) || /itinerary/i.test(await page.locator(".phone").textContent()), "patient is told the itinerary is ready");
+  await page.click('[data-a="restart"] >> nth=0');
 
   /* rules: observations first, ECG before echo, review last */
   await page.goto(B + "#rules");

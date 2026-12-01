@@ -61,6 +61,17 @@
       S.patients.push(p);
       return p;
     }
+    /* The clerk's itinerary for a patient who has not arrived yet: which steps,
+       in what order, planned times, and whether the order is fixed.
+       it: { arrive, strict, note, steps: [{ type, start, end, note }] } */
+    function setItinerary(S, pid, it) {
+      var p = patient(S, pid);
+      if (!p || p.state !== "expected" || !it.steps.length) return false;
+      p.steps = makeSteps(it.steps.map(function (x) { return x.type; }));
+      p.plan = { day: S.day || 0, arrive: it.arrive, start: it.steps[0].start, end: it.steps[it.steps.length - 1].end, strict: !!it.strict, note: it.note || "", steps: it.steps, itinerary: true };
+      p.arriveBy = fmt(it.arrive); p.dueAt = it.arrive;
+      return true;
+    }
     function removeVisit(S, pid) {
       var p = patient(S, pid);
       if (!p || p.state !== "expected") return false;
@@ -78,6 +89,11 @@
     /* ---------- visit rules ---------- */
     /* Why a step cannot start yet. Empty string means it is open. */
     function lockReason(S, p, type) {
+      // An itinerary with a fixed order (plan.strict): each step waits for the one before it.
+      if (p.plan && p.plan.strict) {
+        var seq = p.plan.steps.map(function (x) { return x.type; }), k = seq.indexOf(type);
+        for (var q = 0; q < k; q++) if (!isDone(p, seq[q])) return "After " + TYPES[seq[q]].name + " (your itinerary)";
+      }
       for (var i = 0; i < RULES.length; i++) {
         var R = RULES[i];
         if (!S.rules[R.id]) continue;
@@ -249,7 +265,7 @@
       newState: newState, makeSteps: makeSteps, addVisit: addVisit, removeVisit: removeVisit,
       patient: patient, byToken: byToken, room: room, stepOf: stepOf, isDone: isDone,
       lockReason: lockReason, eligible: eligible, dispatch: dispatch,
-      checkIn: checkIn, roomNext: roomNext, scanDoor: scanDoor, bump: bump, setRule: setRule, setNow: setNow,
+      checkIn: checkIn, setItinerary: setItinerary, roomNext: roomNext, scanDoor: scanDoor, bump: bump, setRule: setRule, setNow: setNow,
       estWait: estWait, freeIn: freeIn, etas: etas, visitStats: visitStats
     };
   }
