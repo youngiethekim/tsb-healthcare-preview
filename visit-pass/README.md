@@ -64,7 +64,7 @@ out of a site in any of three ways:
 | `booking` | `views/booking.js` | Slot IQ Book | Clerk books every appointment on a request form as one visit | — |
 | `selfbook` | `views/selfbook.js` | Slot IQ Book | **Pick-your-time invitations** for imaging and other exams not open to the public: staff send one patient a private link, the patient picks a time that fits every exam | `pass` for the patient side |
 | `kiosk` | `views/kiosk.js` | Slot IQ Arrive | Entrance kiosk and door scanners, including the wrong-door case | — |
-| `display` | `views/display.js` | Slot IQ Arrive | Waiting room display: numbers, never names. Staff announcements, voice | — |
+| `display` | `views/display.js` | Slot IQ Arrive | Waiting room display: numbers, never names. Now calling (live calls plus the last few minutes), On deck per room, up next, notices. Labels and colours per site (`display.labels`, `display.theme`) | — |
 | `stations` | `views/stations.js` | Slot IQ Flow | Station hub: "Patient arrived" and "Check out" per room | — |
 | `rules` | `views/rules.js` | Slot IQ Flow | Visit rules, switchable live | — |
 | `insight` | `views/insight.js` | Slot IQ Insight | Waits, room use, survey results | — |
@@ -238,6 +238,13 @@ What it must do:
   (this type only after every other step), `gap` (open N minutes after
   another step ends, e.g. 20 min after the blood test), `before` (this type
   only once another is done). Order and timing only; no rule reads a result.
+- **On deck** (`onDeck: true`, TSB's standard): every busy room holds one
+  patient on deck, waiting by its door. When the room frees, that patient goes
+  straight in and the next in the queue takes the deck (the room that frees
+  soonest is filled first). A free room with no deck may take the patient on
+  deck at another room of the same type. A deck is released if a rule change
+  makes the patient ineligible. `room.deck` and `patient.deck` link the two;
+  the board, station hub, patient phone and calling screen all show it.
 - **Dispatch again** whenever a room frees up, a patient checks in, a rule
   changes, and **when the clock passes a gap's end** (a scheduled job every
   minute, or a delayed job at `end + minutes`).

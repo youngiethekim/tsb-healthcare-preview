@@ -5,7 +5,9 @@ const path = require("path");
 global.window = {};
 require(path.join(__dirname, "..", "config.js"));
 const cfg = window.VISIT_PASS_CONFIG;
-const E = require(path.join(__dirname, "..", "engine.js")).create(cfg);
+// Most tests check the plain pooled queue; the on-deck tests below switch it on.
+const E = require(path.join(__dirname, "..", "engine.js")).create(Object.assign({}, cfg, { onDeck: false }));
+const ED = require(path.join(__dirname, "..", "engine.js")).create(Object.assign({}, cfg, { onDeck: true }));
 const Sim = require(path.join(__dirname, "..", "demo-sim.js"));
 
 let fails = 0;
@@ -107,11 +109,59 @@ function finish(S, roomId) { E.roomNext(S, roomId); E.roomNext(S, roomId); } // 
   const e = E.etas(S, q, "9:00");
   ok(e.blood === 540 && e.consult === 565, "before arrival: blood at 9:00, consult after the 20 min gap: " + JSON.stringify(e));
 }
+// --- on deck: one patient waiting at each busy room ---
+{
+  const S = ED.newState(540), v = (id, types, t) => { const p = ED.addVisit(S, { id, call: "B-" + id, types }); S.now = t; ED.checkIn(S, id); return p; };
+  v("a", ["blood"], 540); v("b", ["blood"], 540);
+  const c = v("c", ["blood"], 541), d = v("d", ["blood"], 542), e = v("e", ["blood"], 543);
+  ok(c.deck && d.deck && c.deck !== d.deck && !e.deck, "each busy room gets exactly one patient on deck; the rest wait in the queue");
+  const deckRoom = ED.room(S, c.deck);
+  ok(deckRoom.deck === "c" && c.state === "waiting", "the on-deck patient is still waiting, linked to that room");
+  ok(ED.estWait(S, c, "blood") >= 1 && ED.estWait(S, c, "blood") <= 6, "on-deck wait is the time left in that room (" + ED.estWait(S, c, "blood") + " min)");
+  ED.roomNext(S, deckRoom.id); ED.roomNext(S, deckRoom.id); // that room's patient arrives, then checks out
+  ok(c.cur === deckRoom.id && c.state === "called", "when the room frees, its on-deck patient is called in");
+  ok(ED.room(S, deckRoom.id).deck === "e" && e.deck === deckRoom.id, "the next in the queue takes the deck");
+}
+{
+  const S = ED.newState(540), v = (id, types, t) => { const p = ED.addVisit(S, { id, call: "B-" + id, types }); S.now = t; ED.checkIn(S, id); return p; };
+  v("a", ["xray"], 540); const b = v("b", ["xray"], 541);
+  ok(b.deck === "x1", "one X-ray room: second patient on deck");
+  ED.roomNext(S, "x1"); ED.roomNext(S, "x1");
+  ok(b.cur === "x1" && !b.deck && !ED.room(S, "x1").deck, "on deck goes straight in; nobody left to put on deck");
+}
+{
+  const S = ED.newState(540), v = (id, types, t) => { const p = ED.addVisit(S, { id, call: "B-" + id, types }); S.now = t; ED.checkIn(S, id); return p; };
+  v("a", ["blood"], 540); v("b", ["blood"], 540); const c = v("c", ["blood"], 541);
+  const other = ["b1", "b2"].find(id => id !== c.deck);
+  ED.roomNext(S, other); ED.roomNext(S, other);
+  ok(c.cur === other, "a room that frees with no deck takes the patient on deck at the other room of that type");
+}
+{
+  const S = ED.newState(540), v = (id, types, t) => { const p = ED.addVisit(S, { id, call: "B-" + id, types }); S.now = t; ED.checkIn(S, id); return p; };
+  v("a", ["xray"], 540); const b = v("b", ["blood", "consult"], 541);
+  S.now = 545; ED.roomNext(S, b.cur); ED.roomNext(S, b.cur); // blood done; consult on hold (gap rule)
+  v("c", ["consult"], 546); // takes the consult room
+  ok(!b.deck, "a patient on hold by a rule is not put on deck");
+}
+{
+  const sim = Sim.create(ED, cfg); const S = sim.reset(); sim.bookMe(ED.ORDER.slice()); sim.auto = true;
+  ED.checkIn(S, "me"); let bad = 0;
+  for (let i = 0; i < 2400; i++) {
+    sim.tick(0.25);
+    const decks = S.rooms.filter(r => r.deck);
+    if (new Set(decks.map(r => r.deck)).size !== decks.length) bad++;
+    decks.forEach(r => { const p = ED.patient(S, r.deck); if (!p || p.state !== "waiting" || p.deck !== r.id) bad++; });
+    S.rooms.forEach(r => { if (r.state === "free" && r.deck) bad++; });
+  }
+  ok(bad === 0, "a full day with on deck: never two decks for one patient, never a deck at a free room");
+  ok(S.patients.every(p => p.state === "finished"), "every patient still finishes with on deck");
+}
+
 // --- privacy: nothing clinical in the state ---
 {
   const sim = Sim.create(E, cfg); const S = sim.reset(); sim.bookMe(E.ORDER.slice()); sim.advance(60);
   const keys = new Set(); JSON.stringify(S, (k, v) => { keys.add(k); return v; });
-  const allowed = ["", "now", "rules", "patients", "rooms", "log", "id", "name", "call", "ref", "token", "isMe", "steps", "state", "dueAt", "arrivedAt", "cur", "finishedAt", "bump", "f", "type", "status", "room", "calledAt", "start", "end", "d", "level", "pid", "since", "t", "me", "day", "arriveBy", "plan", "arrive"].concat(cfg.rules.map(r => r.id)).concat(Object.keys(Array(200).fill(0)));
+  const allowed = ["", "now", "rules", "patients", "rooms", "log", "id", "name", "call", "ref", "token", "isMe", "steps", "state", "dueAt", "arrivedAt", "cur", "finishedAt", "bump", "f", "type", "status", "room", "calledAt", "start", "end", "d", "level", "pid", "since", "t", "me", "day", "arriveBy", "plan", "arrive", "deck"].concat(cfg.rules.map(r => r.id)).concat(Object.keys(Array(200).fill(0)));
   const extra = [...keys].filter(k => !allowed.includes(k));
   ok(extra.length === 0, "state holds only name, number, place and time fields" + (extra.length ? ": " + extra : ""));
 }

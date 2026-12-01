@@ -73,8 +73,9 @@ const url = (q, h) => B + (q ? "?" + q : "") + (h ? "#" + h : "");
 
   await page.goto(url("", "display"));
   await page.click('[data-a="annc"][data-v="0"]');
-  ok(/X-ray is running about 10 minutes behind/.test(await page.locator(".tv2 .say").textContent()), "announcement shows on the waiting room display");
-  ok(!/Alex|Taylor/.test(await page.locator(".tv2").textContent()), "display shows numbers, never names");
+  ok(/X-ray is running about 10 minutes behind/.test(await page.locator(".dtv .dnote").textContent()), "announcement shows on the waiting room display");
+  ok(!/Alex|Taylor/.test(await page.locator(".dtv").textContent()), "display shows numbers, never names");
+  ok(await page.locator(".ddeck h3").count() === 1, "display has an On deck panel");
   await page.screenshot({ path: OUT + "2-display.png" });
 
   await page.goto(url("", "flow"));
@@ -126,7 +127,7 @@ const url = (q, h) => B + (q ? "?" + q : "") + (h ? "#" + h : "");
   ok(nav.length === 2 && /Kiosk/.test(nav[0]) && /Waiting room/.test(nav[1]), "?components= shows only the picked components: " + nav.join(" | "));
   ok(await page.locator('[data-a="aud"][data-v="patient"]').count() === 0, "no patient phone when the pass is not picked");
   await page.goto(url("only=display"));
-  await page.waitForSelector(".tv2");
+  await page.waitForSelector(".dtv");
   ok(await page.locator(".snav").count() === 0 && await page.locator(".phone").count() === 0, "?only=display runs the display on its own");
   await page.screenshot({ path: OUT + "3-only-display.png" });
   await page.goto(url("components=pass,kiosk", "pass"));

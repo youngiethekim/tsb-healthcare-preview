@@ -21,6 +21,10 @@ window.VISIT_PASS_CONFIG = {
   // Links to other demos, shown as tabs next to "I am the patient / I am staff".
   demoTabs: [{ label: "Cardiff COP demo", href: "cardiff/" }],
   apiBase: "/visit-api",
+
+  // On deck: each busy room holds one patient waiting by its door, next in.
+  // When the room frees they go straight in and the queue fills the deck again.
+  onDeck: true,
   pollSeconds: 3,
 
   site: {

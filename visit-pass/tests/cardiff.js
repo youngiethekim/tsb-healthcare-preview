@@ -41,8 +41,15 @@ const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fails++
 
   /* display: numbers only, bilingual greeting */
   await page.goto(B + "#display");
-  ok(/Bore da|Prynhawn da|Noswaith dda/.test(await page.locator(".t2h b").textContent()), "display greets in Welsh and English");
-  ok(!/Sam Evans|Rhys|Megan/.test(await page.locator(".tv2").textContent()), "display shows numbers, never names");
+  ok(/Bore da|Prynhawn da|Noswaith dda/.test(await page.locator(".dhead").textContent()), "display greets in Welsh and English");
+  ok(/Galw nawr · Now calling/.test(await page.locator(".dcall h3").textContent()) && /On deck/.test(await page.locator(".ddeck h3").textContent()), "bilingual Now calling and On deck panels");
+  ok(await page.evaluate(() => getComputedStyle(document.querySelector(".dhead")).backgroundColor) === "rgb(0, 94, 184)", "calling screen in the client's blue, not the sun theme");
+  await S(() => { VP.store.advance(70); VP.render(true); });
+  const deck = await S(() => VP.S.rooms.filter(r => r.deck).map(r => [r.name, VP.E.patient(VP.S, r.deck).call]));
+  const panel = await page.locator(".ddeck").textContent();
+  ok(deck.length > 0 && deck.every(d => panel.includes(d[0]) && panel.includes(d[1])), "On deck panel lists each room and the number waiting at its door (" + deck.map(d => d.join(" ")).join(", ") + ")");
+  ok(await page.locator(".dcall .drow").count() >= 1, "calling board keeps recent calls on screen");
+  ok(!/Sam Evans|Rhys|Megan/.test(await page.locator(".dtv").textContent()), "display shows numbers, never names");
 
   /* flow engine draws their department */
   await page.goto(B + "#flow");
@@ -50,9 +57,16 @@ const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fails++
   ok(await page.locator("#eng").count() === 1 && await page.locator(".csw").count() === 0, "Live view: one department, no clinic switcher");
   await page.click('[data-a="flow"][data-v="board"]');
   ok((await page.locator(".kcol header b").allTextContents()).join("|") === "Arriving|Waiting|Obs|ECG|Echo|Imaging|Review|Done", "Board columns follow their steps");
+  const dk = await S(() => VP.S.rooms.filter(r => r.deck).length);
+  ok(await page.locator(".kcol .pill.deck").count() === dk, "Board shows each on-deck patient under their room (" + dk + ")");
 
-  /* patient: the visit runs to the end in rule order */
-  await page.goto(B + "#pass");
+  /* patient: put on deck, then the visit runs to the end in rule order */
+  await page.goto(B + "#pass"); await page.reload();
+  await page.click('.demo [data-a="checkin"]');
+  let onDeck = false;
+  for (let i = 0; i < 40 && !onDeck; i++) { onDeck = await S(() => !!VP.S.me.deck); if (!onDeck) { if (await S(() => VP.S.me.state === "called")) break; await page.waitForTimeout(250); } }
+  if (onDeck) { await page.waitForTimeout(300); ok(/You are on deck for .+ Please wait by the door/.test(await page.locator(".phone").textContent()), "phone tells the patient they are on deck and where"); }
+  else ok(true, "patient went straight in (a room was free), no deck needed");
   for (let i = 0; i < 60 && !(await page.locator(".survey").count()); i++) {
     const n = page.locator('.demo [data-a="menext"], .demo [data-a="skip"]').first();
     if (await n.count()) await n.click(); else await page.waitForTimeout(250);

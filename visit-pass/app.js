@@ -137,7 +137,7 @@ function staffList() { return VP.list.filter(function (c) { return c.staff && VP
 function modal(){
   var p=U.openCard?patient(U.openCard):null;if(!p)return '';
   var cur=p.cur?room(p.cur):null,acts='';
-  var where=p.state==='expected'?'Not arrived yet':p.state==='waiting'?'Waiting area':p.state==='finished'?'Visit finished':(p.state==='called'?'Called to ':'In ')+cur.name;
+  var where=p.state==='expected'?'Not arrived yet':p.state==='waiting'?(p.deck?'On deck at '+room(p.deck).name:'Waiting area'):p.state==='finished'?'Visit finished':(p.state==='called'?'Called to ':'In ')+cur.name;
   var list=p.steps.map(function(s){
     var T=TYPES[s.type],why=lockReason(p,s.type),mk,sub;
     if(s.status==='done'){mk='<span class="dot done">✓</span>';sub='Done '+fmt(s.end);}

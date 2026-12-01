@@ -78,7 +78,22 @@
   });
 
   set("kiosk", { confirmContact: true, phoneOnFile: "07••• •••142" });
-  set("display", { greetings: ["Bore da · Good morning", "Prynhawn da · Good afternoon", "Noswaith dda · Good evening"] });
+  // Calling screen in NHS Wales-style colours and bilingual signage, Welsh first.
+  // Palette only: no NHS or health board logo without their permission.
+  // Welsh wording is a draft for a Welsh speaker to check.
+  set("display", {
+    title: "Cleifion Allanol Cardiothorasig · Cardiothoracic Outpatients",
+    subtitle: "Ysbyty Athrofaol Cymru · University Hospital of Wales",
+    greetings: ["Bore da · Good morning", "Prynhawn da · Good afternoon", "Noswaith dda · Good evening"],
+    labels: {
+      calling: "Galw nawr · Now calling", deck: "Nesaf wrth y drws · On deck",
+      deckHint: "Arhoswch wrth y drws, chi sydd nesaf · Please wait by the door, you are next",
+      next: "Nesaf · Up next", waiting: "yn aros · waiting", recent: "Newydd alw · Just called",
+      idle: "Eisteddwch, byddwn yn galw eich rhif · Please take a seat, we will call your number",
+      none: "Neb yn aros · Nobody waiting", staff: "Gan y staff · From our staff", info: "Gwybodaeth · Good to know"
+    },
+    theme: { bg: "#e8edee", head: "#005eb8", headText: "#ffffff", accent: "#005eb8", panel: "#ffffff", text: "#212b32", muted: "#425563", fresh: "#ffb81c", freshText: "#212b32", line: "#aeb7bd" }
+  });
   set("flow", {
     clinics: ["Cardiothoracic Outpatients"],
     blurb: "Every patient from arrival to done: referred and booked in PMS, then one queue across all 17 rooms. Observations first, ECG before echo, clinician review last. Board shows each patient as a card; Clinics lists what needs attention.",
@@ -96,8 +111,8 @@
 
   set("demo", {
     seed: 20261201, open: 510, warmUp: 25, arriveBy: "09:00",
-    sessions: [[510, 690], [780, 930]],      // morning and afternoon sessions (last arrivals 11:30, 15:30)
-    arrivalGap: [1.5, 3],                    // about 60 patients a session
+    sessions: [[510, 690], [780, 960]],      // morning and afternoon sessions: 12 slots each (last 11:15, 15:45)
+    batch: { every: 15, size: 5, spread: 8 }, // booked in blocks: 5 patients per 15-minute slot = 60 a session
     bookedShare: 1,                          // everyone is booked in PMS; no walk-ins
     sources: ["GP referral", "Internal specialist", "Other centre"],
     patientName: "Sam Evans", patientCall: "B-052", clinicName: "Cardiothoracic Outpatients", patientDob: "1971-06-04",

@@ -8,9 +8,10 @@
  *
  * State shape (all times are minutes after midnight, clinic local time):
  *   { now, rules: {id: bool}, rooms: [Room], patients: [Patient], log: [Call] }
- *   Room    { id, name, type, level, state: 'free'|'called'|'in', pid, since }
+ *   Room    { id, name, type, level, state: 'free'|'called'|'in', pid, since, deck? }
  *   Patient { id, name, call, ref, token, isMe, state, dueAt, arrivedAt, cur,
- *             finishedAt, bump, steps: [Step], arriveBy?, plan? }
+ *             finishedAt, bump, steps: [Step], arriveBy?, plan?, deck? }
+ *     deck: the room this waiting patient is on deck for (cfg.onDeck)
  *     state: 'expected' -> 'waiting' <-> 'called' -> 'in' -> ... -> 'finished'
  *   Step    { type, status: 'todo'|'called'|'in'|'done', room, calledAt, start, end, d }
  *   Call    { t, call, room, me }   newest first, the last 8
@@ -99,21 +100,54 @@
     function pri(p, type) { return (p.bump === type ? -1e6 : 0) + p.arrivedAt; }
     /* One pooled queue. When a room is free, call the patient who arrived
        first among those open for that room's appointment type. Staff can put
-       one patient next for one type (bump). */
+       one patient next for one type (bump).
+
+       On deck (cfg.onDeck): every busy room also holds one patient "on deck",
+       waiting by its door. When the room frees, the on-deck patient goes in at
+       once and the next patient in the queue takes the deck. A free room with
+       no deck of its own may take a patient on deck at another room of the
+       same type, so nobody waits at a busy door while a free room is empty. */
+    function call(S, r, p) {
+      var s = stepOf(p, r.type);
+      if (p.bump === r.type) p.bump = null;
+      if (p.deck) { var dr = room(S, p.deck); if (dr && dr.deck === p.id) dr.deck = null; p.deck = null; }
+      s.status = "called"; s.room = r.id; s.calledAt = S.now; s.d = TYPES[r.type].dur * (p.f || 1);
+      p.state = "called"; p.cur = r.id;
+      r.state = "called"; r.pid = p.id; r.since = S.now;
+      S.log.unshift({ t: S.now, call: p.call, room: r.name, me: p.isMe });
+      if (S.log.length > 8) S.log.pop();
+    }
+    function best(S, type, ok) {
+      var b = null;
+      S.patients.forEach(function (p) { if (p.state === "waiting" && eligible(S, p, type) && ok(p) && (!b || pri(p, type) < pri(b, type))) b = p; });
+      return b;
+    }
+    /* Minutes until a busy room is free (estimate). */
+    function freeIn(S, r) {
+      if (r.state === "free") return 0;
+      var s = stepOf(patient(S, r.pid), r.type);
+      return r.state === "in" ? Math.max(0, s.d - (S.now - r.since)) : s.d + 1;
+    }
     function dispatch(S) {
+      if (cfg.onDeck) {
+        // a deck that no longer fits (rule switched, patient moved) is released
+        S.rooms.forEach(function (r) { var p = r.deck && patient(S, r.deck); if (r.deck && (!p || p.deck !== r.id || p.state !== "waiting" || !eligible(S, p, r.type))) { if (p && p.deck === r.id) p.deck = null; r.deck = null; } });
+      }
       S.rooms.forEach(function (r) {
         if (r.state !== "free") return;
-        var best = null;
-        S.patients.forEach(function (p) { if (p.state === "waiting" && eligible(S, p, r.type) && (!best || pri(p, r.type) < pri(best, r.type))) best = p; });
-        if (!best) return;
-        var s = stepOf(best, r.type);
-        if (best.bump === r.type) best.bump = null;
-        s.status = "called"; s.room = r.id; s.calledAt = S.now; s.d = TYPES[r.type].dur * (best.f || 1);
-        best.state = "called"; best.cur = r.id;
-        r.state = "called"; r.pid = best.id; r.since = S.now;
-        S.log.unshift({ t: S.now, call: best.call, room: r.name, me: best.isMe });
-        if (S.log.length > 8) S.log.pop();
+        var p = cfg.onDeck && r.deck ? patient(S, r.deck) : null;
+        if (!p) p = best(S, r.type, function (q) { return !q.deck; });
+        if (!p && cfg.onDeck) p = best(S, r.type, function (q) { var d = room(S, q.deck); return d && d.type === r.type; });
+        if (p) call(S, r, p);
       });
+      if (!cfg.onDeck) return;
+      // fill each busy room's deck, the room that frees up soonest first
+      S.rooms.filter(function (r) { return r.state !== "free" && !r.deck; })
+        .sort(function (a, b) { return freeIn(S, a) - freeIn(S, b); })
+        .forEach(function (r) {
+          var p = best(S, r.type, function (q) { return !q.deck; });
+          if (p) { r.deck = p.id; p.deck = r.id; }
+        });
     }
 
     /* ---------- events ---------- */
@@ -169,6 +203,7 @@
     /* ---------- estimates ---------- */
     /* Minutes until a waiting patient is likely called for one type. */
     function estWait(S, p, type) {
+      if (p.deck) { var dr = room(S, p.deck); if (dr && dr.type === type) return Math.max(1, Math.round(freeIn(S, dr))); }
       var rs = S.rooms.filter(function (r) { return r.type === type; }), rem = 0, free = 0;
       if (!rs.length) return 0;
       rs.forEach(function (r) {
@@ -215,7 +250,7 @@
       patient: patient, byToken: byToken, room: room, stepOf: stepOf, isDone: isDone,
       lockReason: lockReason, eligible: eligible, dispatch: dispatch,
       checkIn: checkIn, roomNext: roomNext, scanDoor: scanDoor, bump: bump, setRule: setRule, setNow: setNow,
-      estWait: estWait, etas: etas, visitStats: visitStats
+      estWait: estWait, freeIn: freeIn, etas: etas, visitStats: visitStats
     };
   }
 
