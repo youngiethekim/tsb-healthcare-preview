@@ -14,7 +14,7 @@
   "use strict";
   function set(k, v) { C[k] = v; }
 
-  set("components", ["process", "pass", "flow", "journeys", "kiosk", "display", "stations", "rules", "insight"]);
+  set("components", ["process", "pass", "flow", "journeys", "itinerary", "kiosk", "display", "stations", "rules", "insight"]);
   set("locale", "en-GB");
   set("timeFormat", "24h");
   set("languages", ["English", "Cymraeg", "Français", "中文", "ਪੰਜਾਬੀ", "Español"]);
@@ -138,6 +138,7 @@
     steps: [
       { stage: "before", icon: "route", today: "Patients are referred electronically by GPs, internal specialists and other centres, then triaged by a cardiologist or cardiothoracic surgeon.", slotiq: "No change. Slot IQ starts after triage.", same: true },
       { stage: "before", icon: "mail", today: "Medical Records book the appointment in PMS and send a letter and text reminders.", slotiq: "Booking stays in PMS. Slot IQ reads the day's clinic list and adds a Digital Visit Pass link to the text reminder: one QR code and one number for every room.", see: "pass" },
+      { stage: "before", icon: "form", today: "Not part of the process today (new with Slot IQ).", slotiq: "The coordinator plans each patient's itinerary: which steps, in what order, planned times and notes. It goes to their pass before they arrive.", see: "itinerary" },
       { stage: "arrive", icon: "voice", today: "The patient presents at the front desk. A coordinator checks them in on PMS and confirms demographics and contact details verbally.", slotiq: "The patient scans the pass at a check-in kiosk and confirms their mobile number on screen. If it has changed, the coordinator gets a flag. No queue at the desk.", see: "kiosk" },
       { stage: "arrive", icon: "chair", today: "Patients sit in the general waiting area.", slotiq: "Same waiting area. The screen shows numbers, never names, and who is next. The pass shows what is next and an estimated wait.", see: "display" },
       { stage: "clinic", icon: "voice", today: "Notes go to the nursing team, who call the patient by name for vital observations.", slotiq: "Slot IQ calls the next patient by number to whichever observation room is free. The nurse taps Arrived, then Done.", see: "stations" },

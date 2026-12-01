@@ -20,7 +20,8 @@ var LOOK = {
   journeys: { c: "#0e877e", i: "route",  n: "Patients" },
   rules:    { c: "#c94a48", i: "queue",  n: "Visit rules" },
   flow:     { c: "#0a2740", i: "board",  n: "Slot IQ Flow" },
-  insight:  { c: "#12805c", i: "stats",  n: "Analytics" }
+  insight:  { c: "#12805c", i: "stats",  n: "Analytics" },
+  itinerary:{ c: "#d4537e", i: "route",  n: "Itinerary" }
 };
 var SAME = { c: "#6b7f8c", i: "check", n: "Stays the same" };
 

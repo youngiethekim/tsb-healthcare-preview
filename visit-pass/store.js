@@ -59,6 +59,7 @@
       bump: function (pid, type) { var r = E.bump(S, pid, type); changed(); return r; },
       setRule: function (id, on) { E.setRule(S, id, on); changed(); },
       message: function (pid, text) { var p = E.patient(S, pid); if (p) feed(p, text, "staff"); changed(); },
+      itinerary: function (pid, it) { var ok = E.setItinerary(S, pid, it); changed(); return ok; },
       announce: function (text) { S.announcement = text || ""; changed(); },
 
       /* Patient survey at the end of the visit (about the visit, never care). */
@@ -237,6 +238,7 @@
       bump: function (pid, type) { return act("POST", "/visits/" + pid + "/bump", { type: type }); },
       setRule: function (id, on) { return act("PUT", "/rules/" + id, { on: !!on }); },
       message: function (pid, text) { return act("POST", "/visits/" + pid + "/messages", { text: text }); },
+      itinerary: function (pid, it) { return act("PUT", "/visits/" + pid + "/itinerary", it); },
       announce: function (text) { return act("PUT", "/announcement", { text: text || "" }); },
       survey: function (pid, answers) { return act("POST", "/visits/" + pid + "/survey", answers); },
       invite: function (o) { return act("POST", "/invites", o); },
