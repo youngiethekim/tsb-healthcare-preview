@@ -28,9 +28,12 @@
         if (!types.length) types.push(E.ORDER[0]);
         var booked = r() < (D.bookedShare == null ? 0.7 : D.bookedShare);
         if (n === myNo) n++; // keep the demo patient's number free
-        var v = E.addVisit(S, { id: "p" + i, name: NM[i % NM.length], call: (booked ? "B-0" : "W-0") + n, types: types, dueAt: t, f: 0.85 + r() * 0.35 });
+        // booked in blocks (demo.batch): `size` patients per slot, arriving within a few minutes of it
+        var due = D.batch ? t + r() * (D.batch.spread || 6) : t;
+        var v = E.addVisit(S, { id: "p" + i, name: NM[i % NM.length], call: (booked ? "B-0" : "W-0") + n, types: types, dueAt: due, f: 0.85 + r() * 0.35 });
         if (D.sources) v.source = D.sources[i % D.sources.length]; // where the referral came from
-        n++; i++; t += gap[0] + r() * gap[1];
+        n++; i++;
+        if (D.batch) { if (i % D.batch.size === 0) t += D.batch.every; } else t += gap[0] + r() * gap[1];
       } });
       S.day = day || 0; // days from today; the demo can jump to a booked visit's day
       sim.S = S; sim.me = null; sim.auto = false;

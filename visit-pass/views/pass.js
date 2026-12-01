@@ -9,7 +9,7 @@ var K = VP.kit, S = K.S, E = K.E, U = K.U, CFG = K.CFG, store = K.store, TYPES =
 var $ = K.$, ic = K.ic, btn = K.btn, names = K.names, plural = K.plural, toast = K.toast, say = K.say, qr = K.qr, chip = K.chip, hsh = K.hsh, esc = K.esc, fmt = K.fmt, mins = K.mins, stepOf = K.stepOf, patient = K.patient, room = K.room, lockReason = K.lockReason, eligible = K.eligible, estWait = K.estWait, etas = K.etas, refOf = K.refOf;
 var SITE = esc(CFG.site.name), FIRST = esc(CFG.demo.patientName.split(" ")[0]);
 /* Phone screen state (this device only). */
-var notif=null,lastState='',lastRoom='',celebrated=false,feedOpen=false,openRow=null,wal=null,infoOpen=null;
+var notif=null,lastState='',lastDeck='',lastRoom='',celebrated=false,feedOpen=false,openRow=null,wal=null,infoOpen=null;
 var sv={easy:0,wait:'',again:'',fix:{}};
 function svDoneNow(){return !!(S.me&&S.surveys.some(function(x){return x.pid===S.me.id;}));}
 function vlink(m){return CFG.site.passBaseUrl+m.token.slice(0,4)+'-'+m.token.slice(4);}
@@ -69,6 +69,11 @@ function track(){ // the patient's timeline, notifications and the finish celebr
     if(m.state==='waiting')note(m.steps.some(function(s){return eligible(m,s.type);})?'Wait here. We will call '+m.call+' when a room is ready.':'Break time. We will call you when your next appointment opens.');
     if(m.state==='finished')note('All done. You can go home.');
     lastState=m.state;openRow=null;if(m.state==='called'&&U.setg.ring)pushNotif(m.call+', it is your turn','Go to '+c.name+' · '+TYPES[c.type].where,'call');else if(m.state!=='called'&&notif&&notif.k==='call')notif=null;if(m.state==='called'||U.pscr==='code'||U.pscr==='journey'&&m.state==='finished'){U.pscr='visit';U.dirFor=null;}}
+  if((m.deck||'')!==lastDeck){ // put on deck at a room: wait by its door, you are next
+    lastDeck=m.deck||'';
+    if(m.deck){var dr=room(m.deck);(m.feed=m.feed||[]).unshift({t:S.now,x:'You are on deck for '+dr.name+'. Please wait by the door. You are next.',k:'go'});openRow=null;
+      if(U.setg.ring)pushNotif(m.call+', you are on deck','Wait by the door of '+dr.name+' · '+TYPES[dr.type].where,'deck');}
+  }
   if(m.state==='finished'&&!celebrated){celebrated=true;K.confetti();}
 }
 function meLoc(m){ // where the patient physically is
@@ -186,6 +191,7 @@ function phone(){
     else if(!fin){
       var op=m.steps.filter(function(s){return eligible(m,s.type);}).sort(function(a,b){return eta[a.type]-eta[b.type];});
       auto=(op[0]||m.steps.filter(function(s){return s.status==='todo';})[0]).type;
+      if(m.deck)auto=room(m.deck).type; // on deck: that step is what matters now
     }
     function row(key,name,cls,dot,tm,body){
       var isOpen=body&&(key===auto||key===openRow);
@@ -206,6 +212,7 @@ function phone(){
       else if(s.status==='called')rows+=row(s.type,T.name,'live','<span class="dot go">→</span>','Now',box(s.type,'Your turn · go now','called',where,'',maplink));
       else if(s.status==='in')rows+=row(s.type,T.name,'live','<span class="dot go">●</span>','Now',box(s.type,'You are here','in',where,'',''));
       else if(m.state==='expected'||why)rows+=row(s.type,T.name,s.type===auto?'next':'lock','<span class="dot hold">'+ic('lock')+'</span>',t,box(s.type,m.state==='expected'?'Opens after you scan in':'Later · '+why.charAt(0).toLowerCase()+why.slice(1),'lock',where,'',maplink));
+      else if(m.deck&&room(m.deck).type===s.type){var dr=room(m.deck),w=estWait(m,s.type);rows+=row(s.type,T.name,'live','<span class="dot go">▸</span>','<small>On deck</small>'+(w?'~'+w+' min':'Next'),box(s.type,'On deck · you are next','called',[dr.name,T.where+' · please wait by the door'],'',maplink));}
       else{var w=estWait(m,s.type);rows+=row(s.type,T.name,s.type===auto?'next':'open','<span class="dot ready">'+(n+1)+'</span>',t,box(s.type,'Waiting · '+(w?'about '+w+' min':'you are next'),'ready',[T.name,T.where+' · we will call '+m.call],'',maplink));}
     });
     if(notif)h+='<button class="notif" data-a="notifx" data-v="" aria-label="Dismiss notification"><span class="wm">Slot<i>IQ</i></span><small>now</small><b>'+notif.a+'</b><span>'+notif.b+'</span></button>';
@@ -261,7 +268,7 @@ VP.component({
   before: track,
   scrollKey: function () { return U.pscr + "|" + (U.dirFor || "") + "|" + (S.me ? S.me.state + (S.me.cur || "") : ""); },
   after: function (el) { var cz = el.querySelector(".cz"); if (cz) cz.style.setProperty("--sd", (-(performance.now() / 1000 % 4)).toFixed(2) + "s"); },
-  reset: function () { notif = null; lastState = ""; lastRoom = ""; celebrated = false; feedOpen = false; openRow = null; wal = null; infoOpen = null; ride = null; rideOpen = false; howOpen = false; accOpen = null; sv = { easy: 0, wait: "", again: "", fix: {} }; },
+  reset: function () { notif = null; lastState = ""; lastDeck = ""; lastRoom = ""; celebrated = false; feedOpen = false; openRow = null; wal = null; infoOpen = null; ride = null; rideOpen = false; howOpen = false; accOpen = null; sv = { easy: 0, wait: "", again: "", fix: {} }; },
   actions: {
     dirfor: function (v) { U.dirFor = v || null; },
     notifx: function () { notif = null; },

@@ -25,7 +25,7 @@ function journeys(){ // transit-map view: one line per visit, from how they book
     if(now.length){var c=room(p.cur),cs=stepOf(p,c.type);last=Math.max(last,c.since+(cs?cs.d:0));}
     h+=p.state==='finished'?stop('out','Check-out',fmt(p.finishedAt),'✓')+'<span class="fb">✉ Feedback sent<small>Short survey, '+fmt(p.finishedAt+1)+'</small></span>':stop('next','Check-out',last?fmt(Math.ceil(last/5)*5):'','');
     var since=Math.max.apply(null,[p.arrivedAt||0].concat(done.map(function(s){return s.end;}))),w=wnow?Math.max(0,Math.round(S.now-since)):0;
-    var sub=p.state==='finished'?'Checked out · pass closed':!arrived?'Booked · not arrived yet':now.length?(p.state==='called'?'Called to ':'Now: ')+room(p.cur).name:'Waiting for '+(todo[0]?SHORT[todo[0].type]:'next stop');
+    var sub=p.state==='finished'?'Checked out · pass closed':!arrived?'Booked · not arrived yet':now.length?(p.state==='called'?'Called to ':'Now: ')+room(p.cur).name:p.deck?'On deck at '+room(p.deck).name:'Waiting for '+(todo[0]?SHORT[todo[0].type]:'next stop');
     var pill=p.state==='finished'?'<span class="jp ok">Visit complete</span>':!arrived?'<span class="jp">Expected '+VP.arriveBy+'</span>':w>=15?'<span class="jp bad">Waiting '+w+' min</span>':w>=5?'<span class="jp warn">Waiting '+w+' min</span>':'<span class="jp ok">On time</span>';
     if(p.isMe&&U.contact==='update'&&p.state!=='finished')pill='<span class="jp warn">Update mobile number</span>'+pill;
     if(p.isMe&&U.wrong&&p.state!=='finished')pill='<span class="jp warn">Wrong door '+fmt(U.wrong.t)+' · redirected</span>'+pill;
