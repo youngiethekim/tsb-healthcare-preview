@@ -933,19 +933,52 @@ a.glink{display:inline-flex;gap:5px;align-items:center}
 .sblink span{display:flex;gap:6px;align-items:center;min-width:0;flex:1}.sblink code{font-size:13px;overflow-wrap:anywhere}
 .sbacts{white-space:nowrap}.sbacts .btn{padding:4px 10px;font-size:12.5px;margin-left:4px}
 
-/* Your process (views/process.js) */
-.prl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
-.pr{display:grid;grid-template-columns:30px minmax(0,1fr) minmax(0,1.2fr);gap:12px;align-items:start;border-top:1px solid var(--line);padding-top:10px}
-.pr:first-child{border-top:0;padding-top:0}
-.prn{width:28px;height:28px;border-radius:50%;background:var(--navy);color:#fff;display:grid;place-items:center;font-weight:800;font-size:13px}
-.pr small{display:block;font-family:var(--display);font-weight:700;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
-.pr p{margin:2px 0 0;font-size:14.5px}
-.prt p{color:var(--muted)}
-.prs{background:var(--brand-soft);border-radius:12px;padding:8px 12px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
-.prs small{color:var(--brand)}.prs .btn{padding:4px 12px;font-size:13px}
-.pr.same .prs{background:var(--sunk)}.pr.same .prs small{color:var(--muted)}
-.prq{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:14.5px}
-@media(max-width:700px){.pr{grid-template-columns:30px minmax(0,1fr)}.prs{grid-column:2}}
+/* Your process (views/process.js): stages, Today and Slot IQ bubbles, icons */
+.pri{display:grid;place-items:center;flex:0 0 auto;width:38px;height:38px;border-radius:50%}
+.pri svg{width:20px;height:20px}
+.prhero{background:linear-gradient(135deg,#0a2740 0%,#0f5f74 60%,#178099 100%);color:#fff;border-radius:20px;padding:22px;display:flex;flex-direction:column;gap:18px;position:relative;overflow:hidden}
+.prhero::after{content:"";position:absolute;right:-80px;top:-90px;width:300px;height:300px;border-radius:50%;background:radial-gradient(circle,rgba(76,203,232,.35),rgba(76,203,232,0) 70%)}
+.prhero>*{position:relative;z-index:1}
+.prhero-t small{font-family:var(--display);font-weight:700;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#9fe6f4}
+.prhero-t b{display:block;font-family:var(--display);font-size:24px;line-height:1.2;margin:4px 0 6px;max-width:30ch}
+.prhero-t p{margin:0;color:#d4ecf3;font-size:15px;max-width:75ch}
+.prfacts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.prfact{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:16px;padding:12px 14px;display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:center}
+.prfact .pri{grid-row:span 2;background:var(--pc);color:#0a2740;width:42px;height:42px}
+.prfact b{font-family:var(--display);font-size:26px;line-height:1}
+.prfact span:last-child{font-size:13px;color:#d4ecf3;line-height:1.3}
+.prkey{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--muted);font-weight:600}
+.prkey i{display:inline-block;width:16px;height:12px;border-radius:4px;margin-right:6px;vertical-align:-1px}
+.prstage{background:#fff;border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.prstage h4{margin:0;display:flex;align-items:center;gap:10px;font-family:var(--display);font-size:17px}
+.prstage h4 .pri{background:var(--navy);color:var(--cyan)}
+.prsteps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px}
+.prstep{display:grid;grid-template-columns:34px minmax(0,1fr) 28px minmax(0,1.15fr);gap:10px;align-items:center;position:relative}
+.prnum{width:32px;height:32px;border-radius:50%;background:var(--pc);color:#fff;display:grid;place-items:center;font-family:var(--display);font-weight:800;font-size:14px;box-shadow:0 0 0 4px color-mix(in srgb,var(--pc) 18%,transparent)}
+.prtoday,.prslot{display:flex;gap:12px;align-items:flex-start;border-radius:18px;padding:12px 14px;position:relative;min-height:100%}
+.prtoday{background:#eef2f4;border-bottom-left-radius:6px}
+.prtoday .pri{background:#fff;color:#6b7f8c}
+.prslot{background:color-mix(in srgb,var(--pc) 10%,#fff);border:2px solid color-mix(in srgb,var(--pc) 45%,#fff);border-bottom-right-radius:6px}
+.prslot .pri{background:var(--pc);color:#fff}
+.prtoday small,.prslot small{display:block;font-family:var(--display);font-weight:700;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:#6b7f8c}
+.prslot small{color:var(--pc)}
+.prtoday p,.prslot p{margin:3px 0 0;font-size:14.5px;line-height:1.4}
+.prtoday p{color:#4b6373}
+.prarrow{width:28px;height:28px;border-radius:50%;background:var(--pc);color:#fff;display:grid;place-items:center}
+.prarrow svg{width:16px;height:16px}
+.prsee{margin-top:8px;padding:5px 12px;font-size:13px;border-color:var(--pc);color:var(--pc);background:#fff}
+.prsee svg{width:14px;height:14px}
+.prsee:hover{background:var(--pc);color:#fff;border-color:var(--pc)}
+.prstep.same .prslot{background:#e9edf0;border:1.5px dashed #9fb1bd}
+.prstep.same .prslot .pri,.prstep.same .prnum,.prstep.same .prarrow{background:#9fb1bd}
+.prsrc{margin:0}
+.prqs{background:#fff;border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.prqs h4{margin:0 0 2px;display:flex;align-items:center;gap:10px;font-family:var(--display);font-size:17px}
+.prqs h4 .pri{background:var(--way);color:var(--way-ink)}
+.prq{display:flex;gap:10px;align-items:flex-start}
+.prqa{flex:0 0 30px;height:30px;border-radius:50%;background:var(--way-soft);color:#8a5a00;display:grid;place-items:center;font-family:var(--display);font-weight:800}
+.prq p{margin:0;background:var(--way-soft);border-radius:16px;border-top-left-radius:4px;padding:9px 14px;font-size:14.5px;max-width:80ch}
+@media(max-width:760px){.prstep{grid-template-columns:32px minmax(0,1fr)}.prarrow{display:none}.prslot{grid-column:2}.prhero-t b{font-size:20px}}
 .aud a.audlink{border-radius:999px;padding:11px 18px;font-family:var(--display);font-weight:700;font-size:15.5px;color:var(--brand);display:flex;gap:8px;align-items:center;text-decoration:none;white-space:nowrap}
 .aud a.audlink:hover{background:var(--brand-soft)}
 @media(max-width:520px){.aud{display:flex;flex-wrap:wrap}.aud a.audlink{padding:10px 11px;font-size:13px}}

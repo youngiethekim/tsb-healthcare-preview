@@ -14,10 +14,15 @@ const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fails++
   const S = f => page.evaluate(f);
 
   await page.goto(B + "#process");
-  await page.waitForSelector(".prl");
+  await page.waitForSelector(".prsteps");
   const nav = await page.locator(".snav button").allTextContents();
   ok(nav.length === 8 && !nav.some(n => /Booking|Invitations|setup/i.test(n)), "staff app has only the agreed components, no booking: " + nav.join(" | "));
-  ok(await page.locator(".prl > li").count() === 11 && await page.locator(".prl .pr.same").count() === 2, "Your process: 11 steps from their description, 2 unchanged");
+  ok(await page.locator(".prsteps > li").count() === 11 && await page.locator(".prstep.same").count() === 2, "Your process: 11 steps from their description, 2 unchanged");
+  ok((await page.locator(".prstage h4").allTextContents()).join("|") === "Before the visit|Arriving|In the clinic|Leaving", "steps grouped into four stages");
+  ok(await page.locator(".prslot .pri svg").count() === 11 && await page.locator(".prtoday .pri svg").count() === 11, "every step has icons on both bubbles");
+  await page.click('.prsee[data-v="kiosk"]');
+  ok(/kiosk/.test(await page.evaluate(() => location.hash)), "See it opens the matching screen");
+  await page.goto(B + "#process");
   ok(await page.locator('[data-a="aud"][data-v="video"]').count() === 0, "no video tab");
   const st = await S(() => ({ rooms: VP.S.rooms.length, types: VP.S.rooms.reduce((a, r) => (a[r.type] = (a[r.type] || 0) + 1, a), {}), pts: VP.S.patients.length, now: VP.E.fmt(VP.S.now) }));
   ok(st.rooms === 17 && st.types.review === 10 && st.types.echo === 2 && st.types.ecg === 2 && st.types.obs === 2 && st.types.imaging === 1, "17 rooms: 10 consulting, 2 echo, 2 ECG, 2 observation, 1 imaging suite");

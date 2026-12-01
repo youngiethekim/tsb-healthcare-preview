@@ -126,19 +126,27 @@
     heading: "Your patient journey, step by step",
     blurb: "Cardiothoracic Outpatients today, and what Slot IQ changes at each step. Booking stays in your PMS.",
     intro: "Slot IQ starts when the patient arrives. It replaces calling by name, manual check-in at the desk and guesswork about who is where. It holds no clinical data: a name, a number, a room and a time.",
-    facts: [["17", "rooms: 10 consulting, 2 echo, 2 ECG, 2 observation, 1 imaging"], ["60", "patients per session"], ["2", "sessions a day"], ["0", "names called aloud"]],
+    kicker: "Cardiothoracic Outpatients · patient journey",
+    // [number, label, colour, icon]
+    facts: [["17", "rooms: 10 consulting, 2 echo, 2 ECG, 2 observation, 1 imaging", "#4ccbe8", "door"], ["60", "patients per session", "#ffc83d", "people"], ["2", "sessions a day", "#7fe0bd", "clock"], ["0", "names called aloud", "#ff8f7a", "sound"]],
+    stages: [
+      { id: "before", label: "Before the visit", icon: "mail" },
+      { id: "arrive", label: "Arriving", icon: "hello" },
+      { id: "clinic", label: "In the clinic", icon: "heart" },
+      { id: "leave", label: "Leaving", icon: "door" }
+    ],
     steps: [
-      { today: "Patients are referred electronically by GPs, internal specialists and other centres, then triaged by a cardiologist or cardiothoracic surgeon.", slotiq: "No change. Slot IQ starts after triage.", same: true },
-      { today: "Medical Records book the appointment in PMS and send a letter and text reminders.", slotiq: "Booking stays in PMS. Slot IQ reads the day's clinic list and adds a Digital Visit Pass link to the text reminder: one QR code and one number for every room.", see: "pass" },
-      { today: "The patient presents at the front desk. A coordinator checks them in on PMS and confirms demographics and contact details verbally.", slotiq: "The patient scans the pass at a check-in kiosk and confirms their mobile number on screen. If it has changed, the coordinator gets a flag. No queue at the desk.", see: "kiosk" },
-      { today: "Patients sit in the general waiting area.", slotiq: "Same waiting area. The screen shows numbers, never names, and who is next. The pass shows what is next and an estimated wait.", see: "display" },
-      { today: "Notes go to the nursing team, who call the patient by name for vital observations.", slotiq: "Slot IQ calls the next patient by number to whichever observation room is free. The nurse taps Arrived, then Done.", see: "stations" },
-      { today: "Patients go back to the waiting area between each room.", slotiq: "They still wait between rooms, but their phone and the screen tell them when and where to go next. Staff see every patient's stops live.", see: "journeys" },
-      { today: "ECG technicians call the patient by name to the ECG room.", slotiq: "Called by number to the first free ECG room, only after observations (a visit rule).", see: "rules" },
-      { today: "Physiologists may call the patient for an echocardiogram.", slotiq: "Only patients who need an echo are called, and only after their ECG. Both echo rooms share one queue.", see: "flow" },
-      { today: "The relevant clinician calls the patient by name for review.", slotiq: "Clinician review comes last, once every test is done. Called by number to the consulting room.", see: "flow" },
-      { today: "Patients hand an outcome form to the coordinator on departure.", slotiq: "Kept as it is at first. The final check-out is timed, so every visit shows in Analytics.", see: "insight" },
-      { today: "The coordinator updates PMS with the outcome: future appointments, imaging and tests, referrals, procedures and admissions.", slotiq: "No change. Outcomes stay in PMS.", same: true }
+      { stage: "before", icon: "route", today: "Patients are referred electronically by GPs, internal specialists and other centres, then triaged by a cardiologist or cardiothoracic surgeon.", slotiq: "No change. Slot IQ starts after triage.", same: true },
+      { stage: "before", icon: "mail", today: "Medical Records book the appointment in PMS and send a letter and text reminders.", slotiq: "Booking stays in PMS. Slot IQ reads the day's clinic list and adds a Digital Visit Pass link to the text reminder: one QR code and one number for every room.", see: "pass" },
+      { stage: "arrive", icon: "voice", today: "The patient presents at the front desk. A coordinator checks them in on PMS and confirms demographics and contact details verbally.", slotiq: "The patient scans the pass at a check-in kiosk and confirms their mobile number on screen. If it has changed, the coordinator gets a flag. No queue at the desk.", see: "kiosk" },
+      { stage: "arrive", icon: "chair", today: "Patients sit in the general waiting area.", slotiq: "Same waiting area. The screen shows numbers, never names, and who is next. The pass shows what is next and an estimated wait.", see: "display" },
+      { stage: "clinic", icon: "voice", today: "Notes go to the nursing team, who call the patient by name for vital observations.", slotiq: "Slot IQ calls the next patient by number to whichever observation room is free. The nurse taps Arrived, then Done.", see: "stations" },
+      { stage: "clinic", icon: "chair", today: "Patients go back to the waiting area between each room.", slotiq: "They still wait between rooms, but their phone and the screen tell them when and where to go next. Staff see every patient's stops live.", see: "journeys" },
+      { stage: "clinic", icon: "voice", today: "ECG technicians call the patient by name to the ECG room.", slotiq: "Called by number to the first free ECG room, only after observations (a visit rule).", see: "rules" },
+      { stage: "clinic", icon: "voice", today: "Physiologists may call the patient for an echocardiogram.", slotiq: "Only patients who need an echo are called, and only after their ECG. Both echo rooms share one queue.", see: "flow" },
+      { stage: "clinic", icon: "voice", today: "The relevant clinician calls the patient by name for review.", slotiq: "Clinician review comes last, once every test is done. Called by number to the consulting room.", see: "flow" },
+      { stage: "leave", icon: "form", today: "Patients hand an outcome form to the coordinator on departure.", slotiq: "Kept as it is at first. The final check-out is timed, so every visit shows in Analytics.", see: "insight" },
+      { stage: "leave", icon: "form", today: "The coordinator updates PMS with the outcome: future appointments, imaging and tests, referrals, procedures and admissions.", slotiq: "No change. Outcomes stay in PMS.", same: true }
     ],
     questions: [
       "Is each patient booked to a named consultant, or can any free clinician in the session see them? The demo uses the next free consulting room.",
