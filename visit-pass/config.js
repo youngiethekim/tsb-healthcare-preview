@@ -17,6 +17,9 @@ window.VISIT_PASS_CONFIG = {
   //   rules     Visit rules                          insight   Analytics
   //   selfbook  Pick-your-time invitations           setup     Pick components
   components: null,
+
+  // Links to other demos, shown as tabs next to "I am the patient / I am staff".
+  demoTabs: [{ label: "Cardiff COP demo", href: "cardiff/" }],
   apiBase: "/visit-api",
   pollSeconds: 3,
 
@@ -58,7 +61,8 @@ window.VISIT_PASS_CONFIG = {
   ],
 
   // Visit rules: what must come first. Order and timing only; no rule ever
-  // reads a result. Three kinds:
+  // reads a result. Four kinds:
+  //   first  - every other step waits until `type` is done
   //   last   - `type` is called only after every other step on the visit is done
   //   gap    - `before` opens `minutes` after `after` ends (`after` first, then a wait)
   //   before - `then` is offered only once `first` is done

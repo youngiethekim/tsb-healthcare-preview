@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cardiothoracic Outpatients demo | Slot IQ</title>
+<meta name="description" content="Slot IQ demo for Cardiothoracic Outpatients: kiosk check-in, one queue, calling by number. Fake patients.">
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="../../assets/img/favicon.svg">
+<link rel="stylesheet" href="../visit-pass.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="brand"><span class="wm">Slot<i>IQ</i></span><span>by TSB Healthcare · Demo for Cardiothoracic Outpatients, University Hospital of Wales</span></div>
+    <div class="sim" id="sim"></div>
+  </div>
+  <div id="tabs"></div>
+  <p class="intro"><span class="tip"><i></i></span><span><b>Tap the glowing button under the phone.</b> It plays the next step.</span></p>
+  <main class="work" id="work">
+    <div class="col-phone" id="phonecol"></div>
+    <div class="col-side" id="sidecol"></div>
+  </main>
+</div>
+<div class="band"><div class="in"><h2>One pass for <em>the whole visit.</em></h2><p>Prototype for discussion. Rooms and steps from your description; patients are made up. Nothing is sent or saved.</p></div></div>
+<div id="modal"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<canvas id="confetti" aria-hidden="true"></canvas>
+
+<!-- Core: always loaded. -->
+<script src="../config.js"></script>
+<script src="config.cardiff.js"></script>
+<script src="../engine.js"></script>
+<script src="../demo-sim.js"></script>
+<script src="../store.js"></script>
+<script src="../vendor/qrcode.js"></script>
+<script src="../app.js"></script>
+<!-- Components for this site (config.cardiff.js lists which are on). -->
+<script src="../views/process.js"></script>
+<script src="../views/pass.js"></script>
+<script src="../views/flow.js"></script>
+<script src="../views/journeys.js"></script>
+<script src="../views/kiosk.js"></script>
+<script src="../views/display.js"></script>
+<script src="../views/stations.js"></script>
+<script src="../views/rules.js"></script>
+<script src="../views/insight.js"></script>
+</body>
+</html>

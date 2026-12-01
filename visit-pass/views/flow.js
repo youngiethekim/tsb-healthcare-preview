@@ -18,7 +18,8 @@ function kcard(p,drag){
   var labs=p.state==='finished'?'':p.steps.filter(function(s){return s.status==='todo';}).map(function(s){return '<span class="lab'+(p.state!=='expected'&&lockReason(p,s.type)?' hold':'')+'" style="--lab:'+COL[s.type]+'">'+SHORT[s.type]+'</span>';}).join('');
   return '<div class="kc'+(p.isMe?' me':'')+(p.state==='called'?' calling':'')+'" '+(drag?'draggable="true" ':'')+'tabindex="0" role="button" aria-label="Open visit card '+p.call+'" data-card="'+p.id+'" data-a="card" data-v="'+p.id+'"><div class="kt"><span class="num'+(p.call.charAt(0)==='W'?' w':'')+'">'+p.call+'</span><span class="kp">✓ '+done+'/'+p.steps.length+'</span></div>'+(p.isMe?'<div class="kn">Demo patient</div>':'')+(labs?'<div class="labs">'+labs+'</div>':'')+st+'</div>';
 }
-var flowMode='cmd',selZ=-1,DEPTS=[CFG.demo.clinicName||'Heart clinic','Lab','Imaging','Orthopaedics','Eye clinic','Maternity','Children’s clinic','Infusion','Physiotherapy','Day surgery'];
+var FL=CFG.flow||{};
+var flowMode='cmd',selZ=-1,DEPTS=FL.clinics||[CFG.demo.clinicName||'Heart clinic','Lab','Imaging','Orthopaedics','Eye clinic','Maternity','Children’s clinic','Infusion','Physiotherapy','Day surgery'];
 function hroom(z,i){ // one of 100 rooms: the heart clinic's six are the live demo rooms, the rest are simulated
   if(z===0&&i<S.rooms.length){var r=S.rooms[i],p=r.pid?patient(r.pid):null,st=p?stepOf(p,r.type):null,pg=r.state==='in'&&st?(S.now-r.since)/st.d:0;
     return {name:r.name,state:r.state,prog:Math.min(1,pg),over:pg>1.15,code:p?p.call:'',left:st?Math.max(0,Math.ceil(st.d-(S.now-r.since))):0,real:r,me:!!(p&&p.isMe),pid:p?p.id:''};}
@@ -30,12 +31,12 @@ function hroom(z,i){ // one of 100 rooms: the heart clinic's six are the live de
   return {name:nm,state:'free',prog:0,code:'',left:0};
 }
 function command(){ // Live view: the flow in plain words, what needs attention, then one row per clinic
-  var Z=DEPTS.map(function(n,z){var rs=[];for(var i=0;i<10;i++)rs.push(hroom(z,i));
+  var Z=DEPTS.map(function(n,z){var rs=[];for(var i=0;i<(z===0?S.rooms.length:10);i++)rs.push(hroom(z,i));
     var w=z===0?S.patients.filter(function(p){return p.state==='waiting';}).length:1+Math.floor(hsh(z,Math.floor(S.now/9))*11);
     return {z:z,n:n,rs:rs,w:w,lw:w?w*2+3:0,free:rs.filter(function(r){return r.state==='free';}).length,over:rs.filter(function(r){return r.over;}).length,me:rs.some(function(r){return r.me;}),
       st:w>=9?'bad':w>=6?'busy':'ok'};});
-  var h='<div class="engwrap"><canvas id="eng" role="img" aria-label="Animated Slot IQ engine: patients flow from booking sources into one queue, through the engine, into the six Heart clinic rooms and out to done."></canvas><span class="engcap">'+DEPTS[engZ]+(engZ===0?' · live demo rooms':' · simulated')+'</span></div>';
-  h='<div class="csw" role="group" aria-label="Clinics in your organization"><span class="label">Your clinics</span><div class="cswr">'+DEPTS.map(function(n,z){return '<button class="'+(z===engZ?'on':'')+'" data-a="engz" data-v="'+z+'" aria-pressed="'+(z===engZ)+'"><i style="background:'+DCOL[z]+'"></i>'+n+'</button>';}).join('')+'</div></div>'+h;
+  var h='<div class="engwrap"><canvas id="eng" role="img" aria-label="Animated Slot IQ engine: patients flow from booking sources into one queue, through the engine, into the '+S.rooms.length+' '+esc(DEPTS[0])+' rooms and out to done."></canvas><span class="engcap">'+DEPTS[engZ]+(engZ===0?' · live demo rooms':' · simulated')+'</span></div>';
+  if(DEPTS.length>1)h='<div class="csw" role="group" aria-label="Clinics in your organization"><span class="label">Your clinics</span><div class="cswr">'+DEPTS.map(function(n,z){return '<button class="'+(z===engZ?'on':'')+'" data-a="engz" data-v="'+z+'" aria-pressed="'+(z===engZ)+'"><i style="background:'+DCOL[z]+'"></i>'+n+'</button>';}).join('')+'</div></div>'+h;
   if(flowMode==='cmd')return h;
   h='';
   var att=[];
@@ -56,7 +57,7 @@ function engFrame(ts){
   requestAnimationFrame(engFrame);
   var c=document.getElementById('eng');if(!c||!S.rooms)return;
   var cw=c.clientWidth;if(!cw)return;
-  var Z=engZ||0,nr=Z===0?S.rooms.length:10,mob=cw<640,rws=Math.ceil(nr/(mob?3:2)),W=mob?360:1080,H=mob?428+rws*96:380,dpr=Math.min(2,window.devicePixelRatio||1),k=cw/W;
+  var Z=engZ||0,nr=Z===0?S.rooms.length:10,mob=cw<640,dc=nr>10?3:2,rws=Math.ceil(nr/(mob?3:dc)),W=mob?360:1080,H=mob?428+rws*96:380,dpr=Math.min(2,window.devicePixelRatio||1),k=cw/W;
   if(c.width!==Math.round(cw*dpr)||c.height!==Math.round(H*k*dpr)){c.width=Math.round(cw*dpr);c.height=Math.round(H*k*dpr);c.style.height=(H*k)+'px';}
   var x=c.getContext('2d'),still=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches,t=still?0:ts/1000,dt=Math.min(.1,(ts-EG.last)/1000||0);EG.last=ts;
   x.setTransform(dpr*k,0,0,dpr*k,0,0);x.clearRect(0,0,W,H);
@@ -65,10 +66,12 @@ function engFrame(ts){
   var NAVY='#0a2740',CY='#4ccbe8',TE='#178099',WAY='#f6c443';
   RR(0,0,W,H,18);x.fillStyle=NAVY;x.fill();
   // layout
-  var src=mob?[[48,30],[136,30],[224,30],[312,30]]:[[80,70],[80,150],[80,230],[80,310]],sl=mob?['Online','Assistant','Referral','Walk-in']:['Online booking','AI Assistant','Clinic referral','Walk-in'],sw=mob?80:130;
-  var Q=mob?{x:20,y:74,w:320,h:104}:{x:200,y:60,w:210,h:260},core=mob?{x:180,y:246,r:42}:{x:520,y:190,r:54};
-  var gp=rws>3?8:12,rh=(332-(rws-1)*gp)/rws,rooms=[];for(var ri=0;ri<nr;ri++){var d=hroom(Z,ri);d.col=d.real?COL[d.real.type]:DCOL[Z];rooms.push(mob?{d:d,k:Z+'|'+ri,x:20+(ri%3)*110,y:318+Math.floor(ri/3)*96,w:100,h:84}:{d:d,k:Z+'|'+ri,x:660+(ri%2)*160,y:24+Math.floor(ri/2)*(rh+gp),w:146,h:rh});}
-  var done=mob?{x:180,y:374+rws*96,r:34}:{x:1024,y:190,r:40};
+  var SRC=FL.sources||[['Online','Online booking'],['Assistant','AI Assistant'],['Referral','Clinic referral'],['Walk-in','Walk-in']]; // [short, long] where patients come from
+  var src=SRC.map(function(x,i){return mob?[48+i*(264/Math.max(1,SRC.length-1)),30]:[80,70+i*(240/Math.max(1,SRC.length-1))];}),sl=SRC.map(function(x){return mob?x[0]:x[1];}),sw=mob?80:130;
+  // Many rooms (dc 3): narrower queue, engine moved left, so three wide room columns fit.
+  var Q=mob?{x:20,y:74,w:320,h:104}:dc===3?{x:190,y:60,w:170,h:260}:{x:200,y:60,w:210,h:260},core=mob?{x:180,y:246,r:42}:dc===3?{x:450,y:190,r:50}:{x:520,y:190,r:54};
+  var gp=rws>3?8:12,rh=(332-(rws-1)*gp)/rws,rooms=[];for(var ri=0;ri<nr;ri++){var d=hroom(Z,ri);d.col=d.real?COL[d.real.type]:DCOL[Z];rooms.push(mob?{d:d,k:Z+'|'+ri,x:20+(ri%3)*110,y:318+Math.floor(ri/3)*96,w:100,h:84}:dc===3?{d:d,k:Z+'|'+ri,x:546+(ri%3)*142,y:24+Math.floor(ri/3)*(rh+gp),w:134,h:rh}:{d:d,k:Z+'|'+ri,x:660+(ri%2)*160,y:24+Math.floor(ri/2)*(rh+gp),w:146,h:rh});}
+  var done=mob?{x:180,y:374+rws*96,r:34}:{x:dc===3?1040:1024,y:190,r:dc===3?32:40};
   var qin=mob?[Q.x+Q.w/2,Q.y]:[Q.x,Q.y+Q.h/2],qout=mob?[Q.x+Q.w/2,Q.y+Q.h]:[Q.x+Q.w,Q.y+Q.h/2];
   var rin=function(o){return mob?[o.x+o.w/2,o.y]:[o.x,o.y+o.h/2];},rout=function(o){return mob?[o.x+o.w/2,o.y+o.h]:[o.x+o.w,o.y+o.h/2];};
   var pipe=function(a,b,hot){x.lineCap='round';x.setLineDash([]);x.strokeStyle='rgba(76,203,232,.16)';x.lineWidth=7;x.beginPath();x.moveTo(a[0],a[1]);x.lineTo(b[0],b[1]);x.stroke();
@@ -80,13 +83,13 @@ function engFrame(ts){
   // sources
   src.forEach(function(p,i){RR(p[0]-sw/2,p[1]-14,sw,28,14);x.fillStyle='#123249';x.fill();x.strokeStyle='#2a5a78';x.lineWidth=1.5;x.stroke();F(700,mob?11:12.5);x.fillStyle='#d9ecf3';x.textAlign='center';x.textBaseline='middle';x.fillText(sl[i],p[0],p[1]+1);});
   // ambient arrivals
-  if(!still&&Math.random()<dt*2.2)EG.amb.push({s:Math.floor(Math.random()*4),u:0});
+  if(!still&&Math.random()<dt*2.2)EG.amb.push({s:Math.floor(Math.random()*src.length),u:0});
   EG.amb=EG.amb.filter(function(a){a.u+=dt/1.6;if(a.u>=1)return false;var p=src[a.s],f=mob?[p[0],p[1]+14]:[p[0]+sw/2,p[1]],e=a.u*a.u*(3-2*a.u);x.beginPath();x.arc(f[0]+(qin[0]-f[0])*e,f[1]+(qin[1]-f[1])*e,3.5,0,7);x.fillStyle=CY;x.fill();return true;});
   // queue
   RR(Q.x,Q.y,Q.w,Q.h,14);x.fillStyle='#0f3350';x.fill();x.strokeStyle='#2a5a78';x.lineWidth=1.5;x.stroke();
   var wait=[];if(Z===0)wait=S.patients.filter(function(p){return p.state==='waiting';}).sort(function(a,b){return a.arrivedAt-b.arrivedAt;});else{var wn=1+Math.floor(hsh(Z,Math.floor(S.now/9))*11);for(var wi=0;wi<wn;wi++)wait.push({call:(hsh(Z+1,wi+Math.floor(S.now/9))>.75?'W-':'B-')+(100+Math.floor(hsh(Z*3+wi,Math.floor(S.now/9)+wi)*800)),isMe:false});}
   x.textAlign='left';F(800,14);x.fillStyle='#fff';x.fillText('One queue',Q.x+14,Q.y+20);F(600,12);x.fillStyle='#9fd6e6';x.textAlign='right';x.fillText(wait.length+' waiting',Q.x+Q.w-14,Q.y+20);
-  var cols=mob?5:3,chw=(Q.w-28-(cols-1)*6)/cols,max=mob?10:21;
+  var cols=mob?5:Q.w<200?2:3,chw=(Q.w-28-(cols-1)*6)/cols,max=mob?10:21;
   wait.slice(0,max).forEach(function(p,i){var a=Q.x+14+(i%cols)*(chw+6),b=Q.y+36+Math.floor(i/cols)*28+(still?0:Math.sin(t*2+i)*1.2);RR(a,b,chw,22,6);x.fillStyle=p.isMe?WAY:p.call.charAt(0)==='W'?TE:'#1d4d6b';x.fill();F(700,11.5);x.fillStyle=p.isMe?'#3a2a00':'#fff';x.textAlign='center';x.fillText(p.call,a+chw/2,b+12);});
   // engine core: spinning gear
   var sp=.5+busy*.25,ang=t*sp,teeth=10,R=core.r;
@@ -146,7 +149,7 @@ function board2(){
 
 VP.component({
   id: "flow", order: 10, staff: true, name: "Slot IQ Flow", product: "Slot IQ Flow", icon: "board", title: "Live floor",
-  blurb: "The main engine. Watch patients flow from booking into one queue, through the engine and into rooms. Switch between the clinics in your organization. The Clinics tab lists what needs attention.",
+  blurb: FL.blurb || "The main engine. Watch patients flow from booking into one queue, through the engine and into rooms. Switch between the clinics in your organization. The Clinics tab lists what needs attention.",
   render: board,
   reset: function () { flowMode = "cmd"; selZ = -1; engZ = 0; },
   onKey: function (e) { // 1-9, 0: jump to a clinic

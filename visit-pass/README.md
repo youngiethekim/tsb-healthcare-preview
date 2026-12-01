@@ -28,6 +28,23 @@ Switch to **I am staff** for the staff app.
 
 **Your setup** in the staff app picks components and builds the `?components=` link.
 
+## Site demos
+
+A site demo is a folder with its own `index.html` and a config file loaded
+after `config.js`. Same engine and components; only data changes. The main
+demo links to each one as a tab next to "I am the patient / I am staff"
+(`demoTabs` in `config.js`).
+
+| Folder | For | What it shows |
+|---|---|---|
+| `cardiff/` | Cardiothoracic Outpatients, University Hospital of Wales | Arrival only: booking stays in their PMS. Their 17 rooms (10 consulting, 2 echo, 2 ECG, 2 observation, 1 imaging suite), 2 sessions of about 60 patients, rules "observations first, ECG before echo, clinician review last", kiosk that confirms the mobile number (replacing the verbal check at the desk), Welsh option on the pass, bilingual display greeting, UK dates and 24-hour time. **Your process** maps each step of their current journey to Slot IQ, with questions to confirm. |
+
+Patients, durations and the share of patients needing each test are estimates.
+The Welsh wording is a draft and needs a Welsh speaker's check.
+
+To add a site: copy `cardiff/`, edit its config (rooms, types, rules, map,
+content, `process`, `components`), and add a `demoTabs` entry in `config.js`.
+
 ## Components: pick and choose
 
 Every component is one file in `views/` and registers itself with the shell.
@@ -52,6 +69,7 @@ out of a site in any of three ways:
 | `rules` | `views/rules.js` | Slot IQ Flow | Visit rules, switchable live | — |
 | `insight` | `views/insight.js` | Slot IQ Insight | Waits, room use, survey results | — |
 | `setup` | `views/setup.js` | — | Component picker (sales and onboarding) | — |
+| `process` | `views/process.js` | — | A site's journey today next to Slot IQ, step by step, from `config.process`. Only shows when a site defines it | — |
 
 The engine (`engine.js`) is always included. Without `pass` there is no patient
 phone; without `kiosk` the demo still checks the patient in from the demo strip.
@@ -73,6 +91,8 @@ phone; without `kiosk` the demo still checks the patient in from the demo strip.
 | `img/video.jpg` | Poster for the explainer video |
 | `tests/engine.js` | Engine unit tests (Node, no dependencies) |
 | `tests/scheduler.js` | Scheduler and invitation rules (Node, no dependencies) |
+| `tests/cardiff.js` | Browser test of the Cardiff demo (Playwright) |
+| `cardiff/` | Cardiothoracic Outpatients demo: `index.html` and `config.cardiff.js` |
 | `tests/e2e.js` | Browser test of the whole demo (Playwright) |
 
 ## How it fits together
@@ -214,7 +234,8 @@ What it must do:
   earliest among those whose step for that room's type is open. A staff
   **bump** puts one patient first for one type, once.
 - **Visit rules** (data in `config.js`, so a new clinic needs no code):
-  `last` (this type only after every other step), `gap` (open N minutes after
+  `first` (every other step waits for this one, e.g. observations), `last`
+  (this type only after every other step), `gap` (open N minutes after
   another step ends, e.g. 20 min after the blood test), `before` (this type
   only once another is done). Order and timing only; no rule reads a result.
 - **Dispatch again** whenever a room frees up, a patient checks in, a rule
@@ -268,6 +289,10 @@ node visit-pass/tests/engine.js
 
 ```bash
 node visit-pass/tests/scheduler.js
+```
+
+```bash
+node visit-pass/tests/cardiff.js
 ```
 
 ```bash
