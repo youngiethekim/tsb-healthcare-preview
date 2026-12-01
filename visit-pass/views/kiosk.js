@@ -30,6 +30,7 @@ VP.component({
   id: "kiosk", order: 40, staff: true, name: "Kiosk check-in", product: "Slot IQ Arrive", icon: "kiosk", title: "Kiosk check-in",
   blurb: "Slot IQ Arrive. One scan at the entrance checks the patient in for every appointment. The same pass opens each room door.",
   render: kiosk,
+  patientFacing: true,
   reset: function () { U.wrong = null; U.contact = null; KC.step = ''; },
   actions: {
     kscan: function () { KC.step = "confirm"; },

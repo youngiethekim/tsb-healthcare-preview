@@ -73,7 +73,7 @@ const url = (q, h) => B + (q ? "?" + q : "") + (h ? "#" + h : "");
 
   await page.goto(url("", "display"));
   await page.click('[data-a="annc"][data-v="0"]');
-  ok(/X-ray is running about 10 minutes behind/.test(await page.locator(".dtv .dnote").textContent()), "announcement shows on the waiting room display");
+  ok(/X-ray is running about 10 minutes behind/.test(await page.locator(".dtv .dbanner").textContent()), "announcement shows on the waiting room display");
   ok(!/Alex|Taylor/.test(await page.locator(".dtv").textContent()), "display shows numbers, never names");
   ok(await page.locator(".ddeck h3").count() === 1, "display has an On deck panel");
   await page.screenshot({ path: OUT + "2-display.png" });

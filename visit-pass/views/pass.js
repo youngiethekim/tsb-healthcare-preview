@@ -272,6 +272,7 @@ VP.component({
   id: "pass", order: 5, staff: false, name: "Digital Visit Pass", product: "Slot IQ Arrive", icon: "phone", title: "Digital Visit Pass",
   blurb: "",
   render: phone,
+  patientFacing: true, // translated into the patient's language (VP.translate)
   before: track,
   scrollKey: function () { return U.pscr + "|" + (U.dirFor || "") + "|" + (S.me ? S.me.state + (S.me.cur || "") : ""); },
   after: function (el) { var cz = el.querySelector(".cz"); if (cz) cz.style.setProperty("--sd", (-(performance.now() / 1000 % 4)).toFixed(2) + "s"); },
@@ -284,7 +285,7 @@ VP.component({
     info: function (v) { infoOpen = infoOpen === v ? null : v; },
     pscr: function (v) { U.dirFor = null; if (U.pscr === "help" && v !== "help" && U.callOn) { U.callOn = false; try { window.speechSynthesis.cancel(); } catch (e) {} } U.pscr = v; },
     setg: function (v) { if (v === "sound") { U.soundOn = !U.soundOn; if (U.soundOn) say("Voice is on."); } else U.setg[v] = !U.setg[v]; },
-    lang: function (v) { U.setg.lang = v; accOpen = null; },
+    lang: function (v) { U.setg.lang = v; accOpen = null; if (VP.setLang && (v === "Cymraeg" || v === "English")) VP.setLang(v === "Cymraeg" ? "cy" : "en"); },
     acc: function (v) { if (v === "menu") accOpen = accOpen ? null : "menu"; else accOpen = accOpen === "lang" ? "menu" : "lang"; },
     how: function () { howOpen = !howOpen; },
     ride: function () { rideOpen = true; },

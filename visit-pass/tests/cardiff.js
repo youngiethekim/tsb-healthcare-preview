@@ -49,6 +49,26 @@ const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fails++
   ok(/Please bring your inhaler/.test(await page.locator(".phone").textContent()) || /itinerary/i.test(await page.locator(".phone").textContent()), "patient is told the itinerary is ready");
   await page.click('[data-a="restart"] >> nth=0');
 
+  /* English / Welsh switch for patient screens */
+  await page.goto(B + "#pass"); await page.reload();
+  ok(/This is your Digital Visit Pass/.test(await page.locator(".phone").textContent()), "pass starts in English");
+  await page.click('[data-a="setlang"][data-v="cy"]');
+  let lph = await page.locator(".phone").textContent();
+  ok(/Dyma eich Tocyn Ymweliad Digidol/.test(lph) && /Eich rhif heddiw/.test(lph) && /Gosodiadau/.test(lph), "Cymraeg switch turns the pass into Welsh");
+  ok(/lang=cy/.test(await page.evaluate(() => location.search)), "the link keeps the language (?lang=cy) for sharing");
+  await page.click('.demo [data-a="checkin"]');
+  await page.click('.pnav [data-a="pscr"][data-v="journey"]');
+  lph = await page.locator(".phone").textContent();
+  ok(/Fy nhaith/.test(lph) && /Arsylwadau/.test(lph) && /Cyrraedd a sganio i mewn/.test(lph), "journey, step names and status in Welsh");
+  await page.goto(B + "?lang=cy#kiosk"); await page.reload();
+  ok(/Sganiwch neu tapiwch eich Tocyn Ymweliad Digidol/.test(await page.locator(".kin").textContent()), "kiosk in Welsh");
+  await page.click('.kin [data-a="kscan"]');
+  ok(/Ai hwn yw eich rhif ffôn symudol o hyd/.test(await page.locator(".kin").textContent()), "kiosk contact check in Welsh");
+  ok(/Kiosk check/.test(await page.locator(".ahead h1").textContent()), "staff screens stay in English");
+  await page.click('[data-a="setlang"][data-v="en"]');
+  ok(/Is this still your mobile number/.test(await page.locator(".kin").textContent()), "English switch turns it back");
+  await page.goto(B); await page.reload();
+
   /* rules: observations first, ECG before echo, review last */
   await page.goto(B + "#rules");
   ok((await page.locator(".rule b").allTextContents()).join("|") === "Observations first|ECG before echocardiogram|Clinician review comes last", "visit rules match the department");
@@ -67,13 +87,13 @@ const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fails++
   /* display: numbers only, bilingual greeting */
   await page.goto(B + "#display");
   ok(/Bore da|Prynhawn da|Noswaith dda/.test(await page.locator(".dhead").textContent()), "display greets in Welsh and English");
-  ok(/Galw nawr · Now calling/.test(await page.locator(".dcall h3").textContent()) && /On deck/.test(await page.locator(".ddeck h3").textContent()), "bilingual Now calling and On deck panels");
-  ok(await page.evaluate(() => getComputedStyle(document.querySelector(".dhead")).backgroundColor) === "rgb(0, 94, 184)", "calling screen in the client's blue, not the sun theme");
+  ok(/Galw nawr · Now calling/.test(await page.locator(".dnow h3").textContent()) && /On deck/.test(await page.locator(".ddeck h3").textContent()), "bilingual Now calling and On deck panels");
+  ok(/rgb\(0, 48, 135\)/.test(await page.evaluate(() => getComputedStyle(document.querySelector(".dtv")).backgroundImage)), "calling screen in the client's blues (simulation board layout)");
   await S(() => { VP.store.advance(70); VP.render(true); });
   const deck = await S(() => VP.S.rooms.filter(r => r.deck).map(r => [r.name, VP.E.patient(VP.S, r.deck).call]));
   const panel = await page.locator(".ddeck").textContent();
   ok(deck.length > 0 && deck.every(d => panel.includes(d[0]) && panel.includes(d[1])), "On deck panel lists each room and the number waiting at its door (" + deck.map(d => d.join(" ")).join(", ") + ")");
-  ok(await page.locator(".dcall .drow").count() >= 1, "calling board keeps recent calls on screen");
+  ok(await page.locator(".dnow .dct").count() >= 1, "calling board keeps recent calls on screen");
   ok(!/Sam Evans|Rhys|Megan/.test(await page.locator(".dtv").textContent()), "display shows numbers, never names");
 
   /* flow engine draws their department */
@@ -106,9 +126,9 @@ const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fails++
   ok(/Dyma eich Tocyn Ymweliad Digidol/.test(await page.locator(".pass.top").textContent()), "pass in Welsh");
 
   /* tabs between the demos */
-  ok(await page.locator('a.audlink[href="../"]').count() === 1, "tab back to all components");
+  ok(await page.locator('a.hlink[href^="../"]').count() === 1, "tab back to all components");
   await page.goto(MAIN);
-  ok(await page.locator('a.audlink[href="cardiff/"]').count() === 1, "main demo has a Cardiff COP tab");
+  ok(await page.locator('a.hlink[href="cardiff/"]').count() === 1, "main demo has a Cardiff COP tab");
 
   const m = await browser.newPage({ viewport: { width: 390, height: 844 } });
   m.on("pageerror", e => errs.push(e.message));
