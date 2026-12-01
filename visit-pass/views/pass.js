@@ -14,12 +14,15 @@ var sv={easy:0,wait:'',again:'',fix:{}};
 function svDoneNow(){return !!(S.me&&S.surveys.some(function(x){return x.pid===S.me.id;}));}
 function vlink(m){return CFG.site.passBaseUrl+m.token.slice(0,4)+'-'+m.token.slice(4);}
 function pushNotif(a,b,k){notif={t:Date.now(),a:a,b:b,k:k};var mine=notif;setTimeout(function(){if(notif===mine){notif=null;VP.render();}},7000);}
-var accOpen=null,LOC={English:'en-CA','Français':'fr-CA','中文':'zh-CN','ਪੰਜਾਬੀ':'pa-IN','Español':'es'},LT={
+var accOpen=null,LOC={English:CFG.locale||'en-CA','Cymraeg':'cy-GB','Français':'fr-CA','中文':'zh-CN','ਪੰਜਾਬੀ':'pa-IN','Español':'es'},LT={
+  // Cymraeg: draft wording, to be checked by a Welsh speaker before it is shown to patients.
+  'Cymraeg':{t:'Dyma eich Tocyn Ymweliad Digidol',n:'Eich rhif heddiw',k:'Eich rhif chi drwy’r dydd. Sganiwch ef wrth bob drws.',s:'Sganio neu dapio i mewn',d:'Sganio neu dapio wrth y drws'},
   English:{t:'This is your Digital Visit Pass',n:'Your number today',k:'Yours all day. Scan it at every door.',s:'Scan or tap in',d:'Scan or tap in at the door'},
   'Français':{t:'Voici votre laissez-passer numérique',n:'Votre numéro aujourd’hui',k:'Il est à vous toute la journée. Scannez-le à chaque porte.',s:'Scanner ou toucher pour entrer',d:'Scanner ou toucher à la porte'},
   '中文':{t:'这是您的数字就诊通行证',n:'您今天的号码',k:'全天有效。请在每个门口扫码。',s:'扫码或轻触签到',d:'在门口扫码或轻触'},
   'ਪੰਜਾਬੀ':{t:'ਇਹ ਤੁਹਾਡਾ ਡਿਜੀਟਲ ਵਿਜ਼ਿਟ ਪਾਸ ਹੈ',n:'ਅੱਜ ਤੁਹਾਡਾ ਨੰਬਰ',k:'ਸਾਰਾ ਦਿਨ ਤੁਹਾਡਾ। ਹਰ ਦਰਵਾਜ਼ੇ ’ਤੇ ਸਕੈਨ ਕਰੋ।',s:'ਸਕੈਨ ਕਰੋ ਜਾਂ ਟੈਪ ਕਰੋ',d:'ਦਰਵਾਜ਼ੇ ’ਤੇ ਸਕੈਨ ਜਾਂ ਟੈਪ ਕਰੋ'},
   'Español':{t:'Este es su Pase Digital de Visita',n:'Su número de hoy',k:'Es suyo todo el día. Escanéelo en cada puerta.',s:'Escanear o tocar para entrar',d:'Escanear o tocar en la puerta'}};
+var LANGS=(CFG.languages||['English','Français','中文','ਪੰਜਾਬੀ','Español']).filter(function(l){return LT[l];});
 var NEEDS=VP.NEEDS;
 function passDate(){
   var d=new Date();d.setDate(d.getDate()+(S.day||0));
@@ -29,7 +32,7 @@ function passDate(){
 function accBar(){
   if(!accOpen)return '';
   var b='<div class="amenu"><div class="aph"><b>Language and accessibility</b><button class="x" data-a="acc" data-v="menu" aria-label="Close settings">✕ Close</button></div><div class="abar" role="group" aria-label="Language and accessibility"><button class="'+(accOpen==='lang'?'on':'')+'" data-a="acc" data-v="lang" aria-expanded="'+(accOpen==='lang')+'">'+ic('globe')+U.setg.lang+'<i class="cv">'+(accOpen==='lang'?'▴':'▾')+'</i></button><button class="'+(U.setg.lg?'on':'')+'" data-a="setg" data-v="lg" aria-pressed="'+!!U.setg.lg+'"><i>Aa</i>Text</button><button class="'+(U.setg.hc?'on':'')+'" data-a="setg" data-v="hc" aria-pressed="'+!!U.setg.hc+'"><i class="hci"></i>Contrast</button><button data-a="readnow" data-v="">'+ic('sound')+'Listen</button>'+NEEDS.map(function(n){return '<button class="'+(U.setg[n[0]]?'on':'')+'" data-a="setg" data-v="'+n[0]+'" aria-pressed="'+!!U.setg[n[0]]+'">'+n[3]+'</button>';}).join('')+'</div>';
-  if(accOpen==='lang')b+='<div class="apanel"><div class="aph"><b>Choose your language</b><button class="x" data-a="acc" data-v="lang" aria-label="Close language menu">✕ Close</button></div><div class="cq">'+Object.keys(LT).map(function(l){return btn('lang',l,U.setg.lang===l?'on':'',l);}).join('')+'</div><small class="sub">Sample translation of the pass. The rest of this demo stays in English.</small></div>';
+  if(accOpen==='lang')b+='<div class="apanel"><div class="aph"><b>Choose your language</b><button class="x" data-a="acc" data-v="lang" aria-label="Close language menu">✕ Close</button></div><div class="cq">'+LANGS.map(function(l){return btn('lang',l,U.setg.lang===l?'on':'',l);}).join('')+'</div><small class="sub">Sample translation of the pass. The rest of this demo stays in English.</small></div>';
   return b+'</div>';
 }
 var ride=null,rideOpen=false,RIDES=[['Taxi','Books a taxi for your pickup time and door.'],['Ride share','Opens your Uber or Lyft app with the pickup door set.'],['Accessible transit','A wheelchair-friendly ride. Best booked a day ahead.'],['Family or friend','Texts them your pickup time and door.']];
@@ -72,7 +75,8 @@ function meLoc(m){ // where the patient physically is
   if(m.state==='expected')return {id:'out',level:1,name:'On the way in'};
   if(m.state==='in')return {id:m.cur,level:LEVEL[m.cur],name:room(m.cur).name};
   var d=m.steps.filter(function(s){return s.status==='done';}).sort(function(a,b){return b.end-a.end;})[0],lv=d?LEVEL[d.room]:1;
-  return {id:'w'+lv,level:lv,name:lv===1?'Level 1 waiting area':'Level '+lv+' lounge'};
+  var wp=PLACES.filter(function(x){return x[0]==='w'+lv;})[0];
+  return {id:'w'+lv,level:lv,name:CFG.map.elevator===false&&wp?wp[5]:lv===1?'Level 1 waiting area':'Level '+lv+' lounge'};
 }
 function walkProg(m){ // 0..1 along the way to the called room; beacons confirm each leg
   if(m.state!=='called')return 0;
@@ -102,7 +106,8 @@ function mapSvg(m,to){
   function pt(id){if(id==='out')return [10,308,1];for(var i=0;i<PLACES.length;i++)if(PLACES[i][0]===id)return [PLACES[i][1]+PLACES[i][3]/2,PLACES[i][2]+PLACES[i][4]/2+10,PLACES[i][6]];}
   var walk=null,here=m?meLoc(m).id:null,dest=to||(!m?null:m.state==='expected'?'kiosk':m.state==='called'?m.cur:null),o='';
   CFG.map.floors.forEach(function(f){o+='<rect class="fl" x="20" y="'+f[1]+'" width="610" height="96" rx="12"/><text class="lv" x="34" y="'+(f[1]+16)+'">'+f[2]+'</text>';});
-  o+='<rect class="rm" x="298" y="10" width="44" height="308" rx="8"/><text x="320" y="170" text-anchor="middle" transform="rotate(-90 320 170)">Elevator</text><text x="6" y="296" style="font-size:10px">In</text>';
+  if(CFG.map.elevator!==false)o+='<rect class="rm" x="298" y="10" width="44" height="308" rx="8"/><text x="320" y="170" text-anchor="middle" transform="rotate(-90 320 170)">Elevator</text>';
+  o+='<text x="6" y="296" style="font-size:10px">In</text>';
   PLACES.forEach(function(p){
     var st=m&&room(p[0])?stepOf(m,room(p[0]).type):null;
     var cls='rm'+(p[0]===dest?' dest':p[0]===here?' here':(st&&st.status==='todo'?' todo':''));
@@ -160,7 +165,7 @@ function phone(){
   else if(U.pscr==='set'){
     function sw(k,on,t,d){return '<div class="rule"><button class="switch" role="switch" aria-checked="'+on+'" aria-label="'+t+'" data-a="setg" data-v="'+k+'"></button><div><b>'+t+'</b><small>'+d+'</small></div></div>';}
     h+='<h2>Settings</h2>'+sw('lg',U.setg.lg,'Bigger text','Makes everything on this screen larger.')+sw('sound',U.soundOn,'Read my call aloud','Says your number and room when it is your turn.')+sw('ring',U.setg.ring,'Notify me when it is my turn','A notification on this phone when your number is called.')+sw('sms',U.setg.sms,'Text me when it is my turn','A text with your number and the room.')+
-      '<div class="grp"><span class="gl">Language</span><div class="cq">'+Object.keys(LT).map(function(l){return btn('lang',l,U.setg.lang===l?'on':'',l);}).join('')+'</div><small class="sub">Sample translation of the pass only.</small></div>'+
+      '<div class="grp"><span class="gl">Language</span><div class="cq">'+LANGS.map(function(l){return btn('lang',l,U.setg.lang===l?'on':'',l);}).join('')+'</div><small class="sub">Sample translation of the pass only.</small></div>'+
       btn('wallet',ic('nfc')+(wal==='added'?'✓ Pass is in Apple Wallet':'Add to Apple Wallet'),'wide'+(wal==='added'?' on':''),'')+btn('copy',ic('lock')+'Copy my visit link to share','wide','')+
       '<p class="sub">'+'This link holds a code and today’s list of rooms. It has no name, no health card number and no health details.</p>';
   }
@@ -240,7 +245,7 @@ function phone(){
   else if(m.state==='finished')demo=btn('restart','Start again','big wide');
   fin=m&&m.state==='finished';
   demo='<div class="demo">'+(demo?'<span class="label">Demo control</span>'+demo:'')+(fin||store.mode!=='demo'?'':'<button class="link" data-a="play" data-v="">'+(store.isAuto()?'Stop and take over':'Or watch it play by itself')+'</button>')+'</div>';
-  return '<span class="label">The patient’s phone</span><div class="phone'+(U.setg.lg?' lg':'')+(U.setg.hc?' hc':'')+(U.setg.flash&&notif&&notif.k==='call'?' flash':'')+'">'+h+(rideOpen&&m?rideSheet(m):'')+(wal==='sheet'&&m?'<div class="wsheet"><div class="wcard"><div class="wtop"><span class="wm">Slot<i>IQ</i></span><span>Digital Visit Pass</span></div><div class="wrow"><div><small>Date</small><b>'+new Date().toLocaleDateString('en-CA',{month:'short',day:'numeric',year:'numeric'})+'</b></div><div><small>Your number</small><b>'+m.call+'</b></div></div><div class="wrow"><div><small>Where</small><b>'+SITE+'</b></div><div><small>Reference</small><b style="font-size:14px">'+refOf(m)+'</b></div></div><div class="qr">'+qr(m.token)+'</div><small class="wn">'+ic('nfc')+'Hold near reader to tap in · no name on this pass</small></div><div class="wact">'+btn('walletx','Cancel','','')+btn('walletadd','Add','primary','')+'</div></div>':'')+'</div>'+demo;
+  return '<span class="label">The patient’s phone</span><div class="phone'+(U.setg.lg?' lg':'')+(U.setg.hc?' hc':'')+(U.setg.flash&&notif&&notif.k==='call'?' flash':'')+'">'+h+(rideOpen&&m?rideSheet(m):'')+(wal==='sheet'&&m?'<div class="wsheet"><div class="wcard"><div class="wtop"><span class="wm">Slot<i>IQ</i></span><span>Digital Visit Pass</span></div><div class="wrow"><div><small>Date</small><b>'+new Date().toLocaleDateString(CFG.locale||'en-CA',{month:'short',day:'numeric',year:'numeric'})+'</b></div><div><small>Your number</small><b>'+m.call+'</b></div></div><div class="wrow"><div><small>Where</small><b>'+SITE+'</b></div><div><small>Reference</small><b style="font-size:14px">'+refOf(m)+'</b></div></div><div class="qr">'+qr(m.token)+'</div><small class="wn">'+ic('nfc')+'Hold near reader to tap in · no name on this pass</small></div><div class="wact">'+btn('walletx','Cancel','','')+btn('walletadd','Add','primary','')+'</div></div>':'')+'</div>'+demo;
 }
 
 VP.way = { meLoc: meLoc, dirs: dirs, dirsTo: dirsTo, mapSvg: mapSvg };

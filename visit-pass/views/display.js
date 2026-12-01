@@ -10,7 +10,7 @@ function screen(){
   var calls=S.rooms.filter(function(r){return r.state==='called';});
   var note=S.announcement||CFG.content.screenNotes[Math.floor(S.now/4)%CFG.content.screenNotes.length];
   var w=S.patients.filter(function(p){return p.state==='waiting';}).sort(function(a,b){return a.arrivedAt-b.arrivedAt;});
-  var hr=Math.floor(S.now/60),greet=hr<12?'Good morning':hr<17?'Good afternoon':'Good evening',rt=function(n){var r=S.rooms.filter(function(q){return q.name===n;})[0];return r?r.type:'consult';};
+  var hr=Math.floor(S.now/60),GR=(CFG.display&&CFG.display.greetings)||['Good morning','Good afternoon','Good evening'],greet=hr<12?GR[0]:hr<17?GR[1]:GR[2],rt=function(n){var r=S.rooms.filter(function(q){return q.name===n;})[0];return r?r.type:'consult';};
   var up=w.slice(0,6),more=w.length-up.length;
   var h='<div class="tv2"><div class="sunw"><i></i><b></b></div><span class="cl c1"></span><span class="cl c2"></span>'+
     '<div class="t2h"><b>'+greet+'</b><span>We call numbers, never names. Follow the colour of your room.</span></div>'+

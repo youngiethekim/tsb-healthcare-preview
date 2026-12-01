@@ -27,7 +27,11 @@
     var RULES = cfg.rules || [];
 
     /* ---------- formatting ---------- */
-    function fmt(t) { var h = Math.floor(t / 60), m = Math.floor(t % 60), hh = ((h + 11) % 12) + 1; return hh + ":" + (m < 10 ? "0" : "") + m; }
+    function fmt(t) { // "9:05", or "09:05" with timeFormat "24h"
+      var h = Math.floor(t / 60), m = Math.floor(t % 60);
+      if (cfg.timeFormat === "24h") return (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m;
+      return (((h + 11) % 12) + 1) + ":" + (m < 10 ? "0" : "") + m;
+    }
     function mins(n) { n = Math.max(0, Math.round(n)); if (n < 60) return n + " min"; return Math.floor(n / 60) + " h " + (n % 60 ? (n % 60) + " min" : ""); }
     function parseClock(s) { var p = String(s).split(":"); return (+p[0]) * 60 + (+p[1] || 0); }
 
@@ -77,6 +81,7 @@
         var R = RULES[i];
         if (!S.rules[R.id]) continue;
         if (R.kind === "before" && type === R.then && !isDone(p, R.first)) return "After " + TYPES[R.first].name;
+        if (R.kind === "first" && type !== R.type && !isDone(p, R.type)) return "After " + TYPES[R.type].name;
         if (R.kind === "last" && type === R.type) {
           for (var j = 0; j < p.steps.length; j++) { var s = p.steps[j]; if (s.type !== R.type && s.status !== "done") return "After your tests"; }
         }

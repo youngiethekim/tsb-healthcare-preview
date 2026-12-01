@@ -20,16 +20,18 @@
     /* A fresh day: fake patients booked from opening time, then a short
        warm-up so the floor is already busy when the demo opens. */
     sim.reset = function (day) {
-      var r = rng(D.seed + (day || 0)), S = E.newState(D.open), n = 31, t = D.open, i = 0;
-      while (t < D.lastArrival) {
+      var r = rng(D.seed + (day || 0)), S = E.newState(D.open), n = 31, i = 0, NM = D.names || NAMES, gap = D.arrivalGap || [4, 5];
+      // Clinic sessions [[start, last arrival], ...]; one session by default.
+      (D.sessions || [[D.open, D.lastArrival]]).forEach(function (ses) { var t = ses[0]; while (t < ses[1]) {
         var types = [];
         E.ORDER.forEach(function (k) { if (r() < (D.mix[k] || 0)) types.push(k); });
         if (!types.length) types.push(E.ORDER[0]);
-        var booked = r() < 0.7;
+        var booked = r() < (D.bookedShare == null ? 0.7 : D.bookedShare);
         if (n === myNo) n++; // keep the demo patient's number free
-        E.addVisit(S, { id: "p" + i, name: NAMES[i % NAMES.length], call: (booked ? "B-0" : "W-0") + n, types: types, dueAt: t, f: 0.85 + r() * 0.35 });
-        n++; i++; t += 4 + r() * 5;
-      }
+        var v = E.addVisit(S, { id: "p" + i, name: NM[i % NM.length], call: (booked ? "B-0" : "W-0") + n, types: types, dueAt: t, f: 0.85 + r() * 0.35 });
+        if (D.sources) v.source = D.sources[i % D.sources.length]; // where the referral came from
+        n++; i++; t += gap[0] + r() * gap[1];
+      } });
       S.day = day || 0; // days from today; the demo can jump to a booked visit's day
       sim.S = S; sim.me = null; sim.auto = false;
       sim.advance(D.warmUp, false);

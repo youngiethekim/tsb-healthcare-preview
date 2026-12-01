@@ -33,6 +33,7 @@
           if (!on(R)) return true;
           var at = function (t) { return o.indexOf(t); };
           if (R.kind === "last" && at(R.type) >= 0) return at(R.type) === o.length - 1;
+          if (R.kind === "first" && at(R.type) >= 0) return at(R.type) === 0;
           if (R.kind === "before" && at(R.first) >= 0 && at(R.then) >= 0) return at(R.first) < at(R.then);
           if (R.kind === "gap" && at(R.after) >= 0 && at(R.before) >= 0) return at(R.after) < at(R.before);
           return true;

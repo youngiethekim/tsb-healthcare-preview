@@ -24,7 +24,7 @@ function dateOf(day) { var d = new Date(); d.setDate(d.getDate() + day); return 
 function dayLabel(day, long) {
   if (day === S.day) return "Today";
   if (day === S.day + 1) return "Tomorrow";
-  return dateOf(day).toLocaleDateString("en-CA", long ? { weekday: "long", month: "long", day: "numeric" } : { weekday: "short", month: "short", day: "numeric" });
+  return dateOf(day).toLocaleDateString(CFG.locale || "en-CA", long ? { weekday: "long", month: "long", day: "numeric" } : { weekday: "short", month: "short", day: "numeric" });
 }
 function closed(day) { return SB.closedWeekdays.indexOf(dateOf(day).getDay()) >= 0; }
 function prio(id) { return SB.priorities.filter(function (p) { return p.id === id; })[0]; }

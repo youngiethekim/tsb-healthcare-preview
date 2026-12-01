@@ -201,6 +201,7 @@ function tabs() {
   if (VP.enabled("pass")) b.push('<button class="' + (aud === "patient" && !vidOn ? "on" : "") + '" data-a="aud" data-v="patient">' + ic("phone") + "I am the patient</button>");
   if (staffList().length) b.push('<button class="' + (aud === "staff" && !vidOn ? "on" : "") + '" data-a="aud" data-v="staff">' + ic("people") + "I am staff</button>");
   if (CFG.videoUrl) b.push('<button class="' + (vidOn ? "on" : "") + '" data-a="aud" data-v="video">' + ic("play") + "Video</button>");
+  (CFG.demoTabs || []).forEach(function (t) { b.push('<a class="audlink" href="' + esc(t.href) + '">' + ic("arrow") + esc(t.label) + "</a>"); }); // other demos
   return '<div class="aud" role="group" aria-label="Who are you" style="grid-template-columns:repeat(' + b.length + ',auto)">' + b.join("") + "</div>";
 }
 function setView(v, push) {

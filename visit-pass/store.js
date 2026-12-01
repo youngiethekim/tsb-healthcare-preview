@@ -15,7 +15,7 @@
   "use strict";
   var CFG = window.VISIT_PASS_CONFIG;
   var E = window.SlotIQEngine.create(CFG);
-  var SC = window.SlotIQScheduler ? window.SlotIQScheduler.create(CFG, E) : null;
+  var SC = window.SlotIQScheduler && CFG.selfBooking ? window.SlotIQScheduler.create(CFG, E) : null; // pick-your-time booking, when the site uses it
   var S = {}, subs = [];
 
   function replace(target, src) { Object.keys(target).forEach(function (k) { delete target[k]; }); Object.keys(src).forEach(function (k) { target[k] = src[k]; }); return target; }
