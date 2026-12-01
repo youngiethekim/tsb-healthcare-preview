@@ -86,13 +86,14 @@
     subtitle: "Ysbyty Athrofaol Cymru · University Hospital of Wales",
     greetings: ["Bore da · Good morning", "Prynhawn da · Good afternoon", "Noswaith dda · Good evening"],
     labels: {
-      calling: "Galw nawr · Now calling", deck: "Nesaf wrth y drws · On deck",
-      deckHint: "Arhoswch wrth y drws, chi sydd nesaf · Please wait by the door, you are next",
-      next: "Nesaf · Up next", waiting: "yn aros · waiting", recent: "Newydd alw · Just called",
+      calling: "Galw nawr · Now calling", goTo: "Ewch i · Please go to", deck: "Nesaf wrth y drws · On deck",
+      deckHint: "Byddwch yn barod · Get ready, you are next", nextFor: "Nesaf · Next for", then: "wedyn · then",
+      next: "Nesaf · Up next", inOrder: "Yn eu trefn · In order", waiting: "yn aros · waiting", about: "tua · about",
       idle: "Eisteddwch, byddwn yn galw eich rhif · Please take a seat, we will call your number",
-      none: "Neb yn aros · Nobody waiting", staff: "Gan y staff · From our staff", info: "Gwybodaeth · Good to know"
+      none: "Neb arall yn aros · Nobody else is waiting", powered: "Slot IQ gan TSB Healthcare"
     },
-    theme: { bg: "#e8edee", head: "#005eb8", headText: "#ffffff", accent: "#005eb8", panel: "#ffffff", text: "#212b32", muted: "#425563", fresh: "#ffb81c", freshText: "#212b32", line: "#aeb7bd" }
+    // NHS Wales-style blues and yellow on the simulation's board layout
+    theme: { board: "#003087", board2: "#005eb8", panel: "rgba(255,255,255,.08)", line: "rgba(255,255,255,.2)", text: "#ffffff", muted: "#d0e3f5", tile: "#ffffff", tileText: "#212b32", accent: "#ffb81c", fresh: "#ffb81c", freshText: "#212b32", logo: "#41b6e6" }
   });
   set("flow", {
     clinics: ["Cardiothoracic Outpatients"],

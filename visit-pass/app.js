@@ -115,6 +115,51 @@ function estWait(p, t) { return E.estWait(S, p, t); }
 function etas(p) { return E.etas(S, p, VP.arriveBy); }
 VP.meStats = function () { return E.visitStats(S.me); };
 
+/* ---------- patient language (English / Welsh) ----------
+   Patient screens (pass, kiosk) are drawn in English, then their text is
+   translated from the site's dictionary (for Cardiff: cardiff/i18n.cy.js).
+   Staff screens stay in English. ?lang=cy opens the demo in Welsh. */
+var I18N = (window.VISIT_PASS_I18N || {}).cy || null;
+VP.lang = I18N && /^(cy)$/.test(new URLSearchParams(location.search).get("lang") || "") ? "cy" : "en";
+var ciExact = {};
+if (I18N) Object.keys(I18N.exact).forEach(function (k) { ciExact[k.toLowerCase()] = I18N.exact[k]; });
+function isToken(x) { return /^([A-Z]{1,3}-[\w-]+|[\d:.,~%×→←›‹•·✓✕★▸●⌄▴▾!?()\-–\s]+)$/.test(x); }
+function tr(s) {
+  if (!I18N || VP.lang === "en" || !s) return s;
+  if (I18N.exact[s] != null) return I18N.exact[s];
+  if (ciExact[s.toLowerCase()] != null) return ciExact[s.toLowerCase()];
+  for (var i = 0; i < I18N.patterns.length; i++) {
+    var m = s.match(I18N.patterns[i][0]);
+    if (m) return I18N.patterns[i][1].replace(/\{(\d)\}/g, function (_, n) { return tr(m[+n]); });
+  }
+  var seps = [" · ", ", "];
+  for (var j = 0; j < seps.length; j++) if (s.indexOf(seps[j]) > 0) {
+    var parts = s.split(seps[j]), out = parts.map(tr);
+    if (out.every(function (o, k) { return o !== parts[k] || isToken(parts[k]); })) return out.join(seps[j]);
+  }
+  return s;
+}
+VP.t = tr;
+VP.translate = function (root) {
+  if (!I18N || VP.lang === "en" || !root) return;
+  var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), n, list = [];
+  while ((n = w.nextNode())) list.push(n);
+  list.forEach(function (node) {
+    var v = node.nodeValue, core = v.trim(); if (!core || isToken(core)) return;
+    var r = tr(core); if (r !== core) node.nodeValue = v.replace(core, r);
+  });
+  root.querySelectorAll("[aria-label],[placeholder]").forEach(function (e) {
+    ["aria-label", "placeholder"].forEach(function (a) { var v = e.getAttribute(a); if (v) { var r = tr(v); if (r !== v) e.setAttribute(a, r); } });
+  });
+};
+VP.setLang = function (l) {
+  if (!I18N) return;
+  VP.lang = l === "cy" ? "cy" : "en";
+  U.setg.lang = VP.lang === "cy" ? "Cymraeg" : "English";
+  try { var q = new URLSearchParams(location.search); if (VP.lang === "cy") q.set("lang", "cy"); else q.delete("lang"); history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q : "") + location.hash); } catch (e) {}
+  last = {}; // draw everything again in the new language
+};
+
 /* Everything a component file needs, in one place. */
 VP.kit = {
   CFG: CFG, store: store, E: E, S: S, U: U, TYPES: TYPES, ORDER: ORDER,
@@ -194,24 +239,55 @@ var only = null; // set in boot(), once every component has registered
 var aud = "patient", side = null, vidOn = /^#video$/.test(location.hash), lastSide = "", last = {}, down = false;
 var motionOK = !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
+/* Counts under each tab in the left rail, like the simulation. */
+function railSub(id) {
+  var P = S.patients, n = function (f) { return P.filter(f).length; };
+  switch (id) {
+    case "process": return CFG.process ? CFG.process.steps.length + " steps" : "";
+    case "flow": return n(function (p) { return p.state === "waiting"; }) + " waiting";
+    case "journeys": return P.length + " today";
+    case "itinerary": return n(function (p) { return p.state === "expected"; }) + " to plan";
+    case "booking": return S.me ? "1 booked" : "Book";
+    case "selfbook": return (S.invites || []).filter(function (x) { return x.status === "booked"; }).length + " booked";
+    case "kiosk": return n(function (p) { return p.arrivedAt != null; }) + " in";
+    case "display": return S.rooms.filter(function (r) { return r.deck; }).length + " on deck";
+    case "stations": return S.rooms.filter(function (r) { return r.state !== "free"; }).length + " of " + S.rooms.length + " busy";
+    case "rules": return E.RULES.filter(function (R) { return S.rules[R.id]; }).length + " on";
+    case "insight": return n(function (p) { return p.state === "finished"; }) + " seen";
+    case "setup": return "Components";
+  }
+  return "";
+}
 function frame(c, inner) {
-  var nav = staffList().map(function (v) { return '<button class="' + (side === v.id ? "on" : "") + '" data-a="go" data-v="' + v.id + '">' + ic(v.icon) + v.name + (v.id === "flow" ? "<em>Engine</em>" : "") + "</button>"; }).join("");
-  return '<div class="app"><div class="chrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">' + ic("lock") + "app.slotiq.ca/" + c.id + '</span><span class="live">● Live</span></div><div class="appb"><nav class="snav" aria-label="Slot IQ components"><div class="slogo">' + ic("cal") + "Slot IQ</div>" + nav +
-    '</nav><div class="amain"><div class="ahead"><h1>' + c.title + "</h1><span>" + esc(CFG.site.name + " " + CFG.site.note) + ' · Digital Visit Pass</span></div><p class="seat">' + c.blurb + "</p>" + inner + "</div></div></div>" + demoStrip();
+  var nav = staffList().map(function (v) { return '<button class="rtab' + (side === v.id ? " on" : "") + '" data-a="go" data-v="' + v.id + '"' + (side === v.id ? ' aria-current="page"' : "") + ">" + ic(v.icon) + "<b>" + v.name.replace(/-/g, "\u2011") + "</b><small>" + esc(railSub(v.id)) + "</small></button>"; }).join("");
+  return '<div class="app"><div class="appb"><nav class="snav" aria-label="Slot IQ components">' + nav +
+    '</nav><div class="amain"><div class="ahead"><h1>' + c.title + '</h1><span class="demo-note">Demo data. Not connected to Slot IQ yet.</span></div><p class="seat">' + c.blurb + "</p>" + inner + "</div></div></div>" + demoStrip();
+}
+/* Top bar: live numbers, like the simulation's scoreboard. */
+function kpis() {
+  var P = S.patients, fin = P.filter(function (p) { return p.state === "finished"; }), w = 0;
+  fin.forEach(function (p) { var st = E.visitStats(p); w += st.wait; });
+  var busy = S.rooms.filter(function (r) { return r.state !== "free"; }).length;
+  var k = [["Time", E.fmt(S.now)], ["Booked", P.length], ["Waiting", P.filter(function (p) { return p.state === "waiting" && !p.deck; }).length]];
+  if (CFG.onDeck) k.push(["On deck", S.rooms.filter(function (r) { return r.deck; }).length]);
+  k.push(["Rooms busy", Math.round(busy / Math.max(1, S.rooms.length) * 100) + "%"], ["Seen", fin.length], ["Average wait", (fin.length ? Math.round(w / fin.length) : 0) + " min"]);
+  return '<div class="kpis">' + k.map(function (x) { return '<span class="stat"><small>' + x[0] + "</small><b>" + x[1] + "</b></span>"; }).join("") + "</div>";
 }
 function clockBar() {
-  if (store.mode !== "demo") return "";
+  if (store.mode !== "demo") return kpis();
   var k = store.clock;
-  return '<span class="clock"><small>Clinic time</small>' + E.fmt(S.now) + '</span><button class="ghost" data-a="run" data-v="">' + (k.running ? "Pause" : "Resume") + '</button><button class="ghost" data-a="speed" data-v="">Speed ' + k.speed + '×</button><button class="ghost" data-a="restart" data-v="">Start over</button>';
+  return kpis() + '<div class="hctl"><button class="hpill" data-a="run" data-v="">' + (k.running ? "Pause" : "Resume") + '</button><button class="hpill' + (k.speed > 1 ? " on" : "") + '" data-a="speed" data-v="">' + k.speed + '×</button><button class="hpill" data-a="restart" data-v="">Start over</button></div>';
 }
 function tabs() {
   if (only) return "";
   var b = [];
-  if (VP.enabled("pass")) b.push('<button class="' + (aud === "patient" && !vidOn ? "on" : "") + '" data-a="aud" data-v="patient">' + ic("phone") + "I am the patient</button>");
-  if (staffList().length) b.push('<button class="' + (aud === "staff" && !vidOn ? "on" : "") + '" data-a="aud" data-v="staff">' + ic("people") + "I am staff</button>");
-  if (CFG.videoUrl) b.push('<button class="' + (vidOn ? "on" : "") + '" data-a="aud" data-v="video">' + ic("play") + "Video</button>");
-  (CFG.demoTabs || []).forEach(function (t) { b.push('<a class="audlink" href="' + esc(t.href) + '">' + ic("arrow") + esc(t.label) + "</a>"); }); // other demos
-  return '<div class="aud" role="group" aria-label="Who are you" style="grid-template-columns:repeat(' + b.length + ',auto)">' + b.join("") + "</div>";
+  if (VP.enabled("pass")) b.push('<button aria-pressed="' + (aud === "patient" && !vidOn) + '" data-a="aud" data-v="patient">' + ic("phone") + "Patient</button>");
+  if (staffList().length) b.push('<button aria-pressed="' + (aud === "staff" && !vidOn) + '" data-a="aud" data-v="staff">' + ic("people") + "Staff</button>");
+  if (CFG.videoUrl) b.push('<button aria-pressed="' + vidOn + '" data-a="aud" data-v="video">' + ic("play") + "Video</button>");
+  var h = '<div class="msw" role="group" aria-label="Who are you">' + b.join("") + "</div>";
+  if (I18N) h += '<div class="msw lsw" role="group" aria-label="Language / Iaith">' + ["en", "cy"].map(function (l) { return '<button aria-pressed="' + (VP.lang === l) + '" data-a="setlang" data-v="' + l + '" lang="' + l + '">' + (l === "en" ? "English" : "Cymraeg") + "</button>"; }).join("") + "</div>";
+  (CFG.demoTabs || []).forEach(function (t) { h += '<a class="hlink" href="' + esc(t.href) + (VP.lang !== "en" ? "?lang=" + VP.lang : "") + '">' + esc(t.label) + " " + ic("arrow") + "</a>"; }); // other demos
+  return h;
 }
 function setView(v, push) {
   var c = cid(v);
@@ -257,6 +333,8 @@ function render(force) {
     if (pt) { ps = el.querySelector(".pscroll"); if (ps) ps.scrollTop = pt; }
     if (sl) { ab = el.querySelector(".abar"); if (ab) ab.scrollLeft = sl; }
     if (owner && owner.after) owner.after(el);
+    if (owner && owner.patientFacing) VP.translate(el);
+    if (k === "phonecol") VP.translate(el.querySelector(".label"));
     if (flip && had) el.querySelectorAll("[data-card]").forEach(function (n) { // cards glide to their new list
       if (!n.animate) return; var o = old[n.dataset.card];
       if (o) { var r = n.getBoundingClientRect(), dx = o.left - r.left, dy = o.top - r.top; if (Math.abs(dx) + Math.abs(dy) > 3) n.animate([{ transform: "translate(" + dx + "px," + dy + "px)", zIndex: 5 }, { transform: "none", zIndex: 5 }], { duration: 550, easing: "cubic-bezier(.2,.8,.2,1)" }); }
@@ -301,6 +379,7 @@ var SHARED = {
   card: function (v) { U.openCard = v; },
   close: function () { U.openCard = null; },
   bump: function (v) { var a = v.split("|"); result(store.bump(a[0], a[1]), function (r) { if (r && r.msg) toast("<span>" + r.msg + "</span>"); }); },
+  setlang: function (v) { VP.setLang(v); },
   smsg: function (v) { var a = v.split("|"), p = patient(a[0]); if (!p) return; store.message(p.id, CFG.content.staffMessages[+a[1]]); if (VP.notify) VP.notify("Message from staff", CFG.content.staffMessages[+a[1]], "staff"); toast("<span>Sent to " + p.call + "’s phone.</span>"); }
 };
 Object.keys(SHARED).forEach(function (k) { VP.act[k] = SHARED[k]; });
@@ -329,6 +408,8 @@ function boot() {
 
   var v = $("vidlink"); if (v && CFG.videoUrl) { v.href = CFG.videoUrl; document.querySelectorAll("[data-video]").forEach(function (a) { a.href = CFG.videoUrl; }); }
   only = cid(params.get("only") || "");
+  if (VP.lang === "cy") U.setg.lang = "Cymraeg";
+  document.documentElement.lang = "en";
   if (store.mode === "demo") prebook();
   setView(location.hash.slice(1), false);
   render(true);

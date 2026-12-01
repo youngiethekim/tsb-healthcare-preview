@@ -42,6 +42,14 @@ demo links to each one as a tab next to "I am the patient / I am staff"
 Patients, durations and the share of patients needing each test are estimates.
 The Welsh wording is a draft and needs a Welsh speaker's check.
 
+**English / Welsh.** The Cardiff demo has an English | Cymraeg switch in the top
+bar (or open it with `?lang=cy`). It changes what patients see (the pass on
+their phone and the kiosk); the calling screen is bilingual, Welsh first; staff
+screens stay in English. Patient screens are drawn in English and translated
+from `cardiff/i18n.cy.js` (exact phrases, plus patterns for room names, times
+and call numbers), so the Welsh lives in one file for the health board's
+Welsh language team to check. Another site adds a language the same way.
+
 To add a site: copy `cardiff/`, edit its config (rooms, types, rules, map,
 content, `process`, `components`), and add a `demoTabs` entry in `config.js`.
 
