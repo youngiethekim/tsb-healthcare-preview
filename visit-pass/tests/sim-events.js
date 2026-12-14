@@ -133,5 +133,15 @@ const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fails++
   ok(!JSON.stringify(all.log.events).match(/\b\d{10}\b|PHN|date of birth/i), "no health numbers or birth dates in the event log");
 }
 
+/* ---- every guided step and debrief evaluates without throwing, before and after a full run ---- */
+SC.LIST.forEach(sc => {
+  const s = SC.create(sc.id, { autoStaff: true, autoAll: true });
+  let threw = null;
+  const check = () => { try { s.stepIndex(); s.over(); } catch (e) { threw = e.message; } };
+  check(); let g = 0; while (!threw && g++ < 180) { s.advance(1); check(); }
+  try { s.debrief(); } catch (e) { threw = threw || e.message; }
+  ok(!threw, "scenario " + sc.n + " steps and debrief evaluate cleanly" + (threw ? ": " + threw : ""));
+});
+
 console.log(fails ? fails + " FAILED" : "all passed");
 process.exit(fails ? 1 : 0);

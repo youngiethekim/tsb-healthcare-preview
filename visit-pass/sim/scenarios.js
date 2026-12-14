@@ -125,9 +125,9 @@
           event: function (S) { var o = Object.keys(S.offers).map(function (k) { return S.offers[k]; }).filter(function (x) { return x.status === "offered"; })[0]; return { type: "waitlist.accepted", actor: { role: "patient", id: "Waitlist patient (synthetic)" }, source: "sms reply (simulated)", verification: "unverified", data: { offer: o.id } }; } }
       ],
       steps: [
-        { text: "Press Play. At 09:45 the coordinator gets a late-arrival review task. Not a no-show.", view: "coord", target: "play", done: function (S, sim) { return exOpen(S, "late") || S.appts[sim.featuredAppt].reminded != null; } },
-        { text: "Send Jordan a reminder.", view: "coord", role: "coordinator", target: "remind", done: function (S, sim) { return S.appts[sim.featuredAppt].reminded != null; } },
-        { text: "Jordan replies “cannot attend”. Release the slot, with a reason.", view: "coord", role: "coordinator", target: "release", done: function (S, sim) { return S.appts[sim.featuredAppt].status === "cancelled"; } },
+        { text: "Press Play. At 09:45 the coordinator gets a late-arrival review task. Not a no-show.", view: "coord", target: "play", done: function (S, x, sim) { return exOpen(S, "late") || S.appts[sim.featuredAppt].reminded != null; } },
+        { text: "Send Jordan a reminder.", view: "coord", role: "coordinator", target: "remind", done: function (S, x, sim) { return S.appts[sim.featuredAppt].reminded != null; } },
+        { text: "Jordan replies “cannot attend”. Release the slot, with a reason.", view: "coord", role: "coordinator", target: "release", done: function (S, x, sim) { return S.appts[sim.featuredAppt].status === "cancelled"; } },
         { text: "Offer the slot to an eligible waitlist patient. The ineligible one is blocked.", view: "coord", role: "coordinator", target: "offer", done: function (S) { return Object.keys(S.offers).length > 0; } },
         { text: "After they accept, confirm the booking in the scheduling system (simulated).", view: "coord", role: "scheduler", target: "book_offer", done: function (S) { return Object.keys(S.offers).some(function (k) { return S.offers[k].status === "booked"; }); } }
       ],
@@ -150,7 +150,7 @@
         { text: "Press Play. At 09:03 Mei asks for help at the front desk.", view: "dept", dept: "lab", role: "reception", target: "play", done: function (S) { return S.now >= T("09:03"); } },
         { text: "As Lab reception, record Mei's assisted arrival.", view: "dept", dept: "lab", role: "reception", target: "assisted_arrival", done: function (S, x) { return x.F.ts.arrived != null; } },
         { text: "Verify registration: a separate step, even for an assisted arrival.", view: "dept", dept: "lab", role: "reception", target: "verify", done: function (S, x) { return x.F.ts.registered != null; } },
-        { text: "Print Mei's pass with directions (open her journey).", view: "dept", dept: "lab", role: "reception", target: "print", done: function (S, sim) { return S.visits[sim.featuredVisit].printed; } },
+        { text: "Print Mei's pass with directions (open her journey).", view: "dept", dept: "lab", role: "reception", target: "print", done: function (S, x, sim) { return S.visits[sim.featuredVisit].printed; } },
         { text: "Let the lab call Mei, or do it yourself as Technician.", view: "dept", dept: "lab", target: "play", done: function (S, x) { return x.F.ts.completed != null; } }
       ],
       done: function (S, sim) { var a = S.appts[sim.featuredAppt]; return a.ts.completed != null && S.visits[sim.featuredVisit].printed; },

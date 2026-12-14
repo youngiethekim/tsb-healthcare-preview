@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Visit Pass simulator | Slot IQ</title>
+<meta name="description" content="Play a simulated hospital day with Slot IQ Visit Pass: one event log drives the patient pass, kiosk, department queues, coordinator and leadership views. Synthetic data only.">
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="../../assets/img/favicon.svg">
+<link rel="stylesheet" href="../sim/sim.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the workspace</a>
+<div class="demo-flag" role="note">Simulation · fictional hospital · synthetic patients · no real systems connected</div>
+<header class="tb" id="top"></header>
+<div class="shell">
+  <nav class="side" id="side" aria-label="Simulator views"></nav>
+  <main class="main" id="main" tabindex="-1"></main>
+  <aside class="right" aria-label="Patient journey and activity"><div id="tourbox"></div><div id="right"></div></aside>
+</div>
+<div id="modal"></div>
+<div class="warnbar" id="warnbar" role="alert" hidden></div>
+<div class="sr" id="live" role="status" aria-live="polite"></div>
+<noscript><p style="padding:24px">The simulator needs JavaScript. See the <a href="../overview/">Visit Pass overview</a> instead.</p></noscript>
+<script src="../vendor/qrcode.js"></script>
+<script src="../sim/events.js"></script>
+<script src="../sim/scenarios.js"></script>
+<script src="../sim/ui.js"></script>
+</body>
+</html>
