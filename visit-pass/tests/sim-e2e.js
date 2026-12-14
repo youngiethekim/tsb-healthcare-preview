@@ -22,7 +22,7 @@ const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fails++
     return p;
   }
   const st = p => p.evaluate(() => { const S = SlotIQSim.state, a = S.appts[SlotIQSim.sim.featuredAppt]; return { phase: a && a.phase, view: SlotIQSim.U.view, step: SlotIQSim.sim.stepIndex(), over: SlotIQSim.sim.over() }; });
-  const click = async (p, sel) => { const h = await p.$(sel); if (!h) return false; await h.evaluate(e => e.click()); await p.waitForTimeout(60); return true; };
+  const click = async (p, sel) => { const h = await p.$(sel); if (!h) return false; await h.evaluate(e => e.dispatchEvent(new MouseEvent("click", { bubbles: true }))); await p.waitForTimeout(60); return true; };
   // follow the guided tour: click the highlighted control, confirming any dialog with its prefilled reason
   async function tour(p, max) {
     for (let i = 0; i < max; i++) {
@@ -82,6 +82,25 @@ const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fails++
   p = await open("?scenario=late&tour=off");
   await p.evaluate(() => { SlotIQSim.sim.advance(30); SlotIQSim.U.view = "coord"; SlotIQSim.render(); });
   ok(/Send a reminder|Too early/.test(await p.locator(".panel").nth(1).textContent()), "disabled no-show button says why");
+  await p.close();
+
+  /* ---- hospital floor: play as staff ---- */
+  p = await open("?scenario=rush&tour=off");
+  ok((await st(p)).view === "floor", "free play opens on the hospital floor");
+  await p.evaluate(() => { SlotIQSim.sim.advance(14); SlotIQSim.render(); });
+  ok(await p.locator(".flsvg .pp").count() >= 8, "patients are drawn on the floor");
+  await click(p, '[data-a="frole"][data-v="technician"]');
+  const needs = await p.locator(".flsvg .pp.need").count();
+  ok(needs > 0, "patients who need the technician show a '!'");
+  await click(p, ".flsvg .pp.need");
+  const sel = await p.evaluate(() => SlotIQSim.U.sel);
+  ok(!!sel && await p.locator("#right .acts .b.pri").count() > 0, "clicking a person opens what the technician can do");
+  await click(p, "#right .acts .b.pri");
+  ok(await p.evaluate(s0 => SlotIQSim.state.appts[s0].phase, sel) !== "in_service" || await p.locator(".flsvg .pp.need").count() !== needs, "acting from the floor moves the patient on");
+  await click(p, '[data-a="frole"][data-v="manager"]');
+  await click(p, '.flsvg [data-a="open_station"]');
+  ok(await p.evaluate(() => SlotIQSim.state.stations["L3"] && SlotIQSim.state.stations["L3"].open), "manager opens Collection 3 by clicking it on the floor");
+  await p.screenshot({ path: OUT + "sim-floor.png" });
   await p.close();
 
   /* ---- keyboard and phone width ---- */

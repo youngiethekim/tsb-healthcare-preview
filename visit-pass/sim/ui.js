@@ -8,7 +8,7 @@
 var EV = window.SlotIQEvents, SC = window.SlotIQScenarios, F = SC.FACILITY, hhmm = EV.hhmm;
 var PL = EV.PHASE_LABEL, RL = EV.ROLE_LABEL;
 var SPEEDS = [1, 5, 15];
-var U = { scenario: "normal", view: "patient", dept: "lab", role: { dept: "reception", coord: "coordinator" }, tab: "act", board: false, sel: null, right: "journey",
+var U = { scenario: "normal", view: "patient", dept: "lab", role: { dept: "reception", coord: "coordinator", floor: "reception" }, tab: "act", board: false, sel: null, right: "journey",
   q: "", status: "", speed: 0, playing: false, guided: true, kioskDept: "lab", kioskDone: null, patient: null, confirm: null, help: false, debriefShown: false, said: "" };
 var sim = null, S = null, last = {};
 function $(id) { return document.getElementById(id); }
@@ -42,7 +42,7 @@ function act(action, ctx) {
   render();
   return r;
 }
-function roleNow() { return U.view === "dept" ? U.role.dept : U.view === "coord" ? U.role.coord : U.view === "patient" ? "patient" : U.view === "kiosk" ? "kiosk" : "leadership"; }
+function roleNow() { return U.view === "floor" ? U.role.floor : U.view === "dept" ? U.role.dept : U.view === "coord" ? U.role.coord : U.view === "patient" ? "patient" : U.view === "kiosk" ? "kiosk" : "leadership"; }
 
 /* ---------- words for events (activity feed and screen-reader announcements) ---------- */
 function apptName(a) { return a ? dept(a.dept).short + " " + hhmm(a.time) : ""; }
@@ -132,7 +132,7 @@ function flags(a) {
 /* ---------- top bar ---------- */
 function top() {
   var s = sc(), k = SC.LIST;
-  return '<div class="tb-brand"><span class="logo" aria-hidden="true"></span><b>Slot IQ</b><span>Visit Pass simulator</span></div>' +
+  return '<div class="tb-brand"><span class="logo" aria-hidden="true"><i></i><i></i></span><b>Slot IQ</b><small>by TSB Healthcare</small></div>' +
     '<label class="tb-f"><span class="sr">Facility</span><select id="facsel" aria-label="Facility"><option>' + esc(F.name) + "</option></select></label>" +
     '<div class="tb-clock" aria-label="Simulated time"><small>Simulated time</small><b>' + hhmm(sim.now) + "</b></div>" +
     '<div class="tb-ctl">' + b("play", ic(U.playing ? "pause" : "play") + (U.playing ? "Pause" : "Play"), { cls: "pri", tour: "play" }) + b("next", ic("next") + "Next event", { title: "Jump to the next thing that happens" }) +
@@ -146,6 +146,7 @@ function top() {
 /* ---------- left sidebar ---------- */
 function side() {
   var items = [["overview", "Overview", "home"]], h = "";
+  h += nav("floor", "Hospital floor", "map", "Play as " + RL[U.role.floor]);
   h += nav("overview", "Overview", "home", null);
   h += '<div class="sd-h">Departments</div>';
   F.departments.forEach(function (d) {
@@ -179,6 +180,8 @@ function vOverview() {
   }).join("") + "</div>";
   return h;
 }
+var qrCache = {};
+function qrSvg(token) { if (!token || !window.qrcode) return ""; if (!qrCache[token]) { var q = window.qrcode(0, "M"); q.addData(token); q.make(); qrCache[token] = q.createSvgTag({ cellSize: 3, margin: 0, scalable: true }); } return qrCache[token]; }
 function card(c) { return '<div class="card ' + (c[3] || "") + '"><small>' + c[0] + "</small><b>" + c[1] + "</b>" + (c[2] ? "<i>" + c[2] + "</i>" : "") + "</div>"; }
 
 function vDept() {
@@ -299,7 +302,7 @@ function vPatient() {
     h += '<div class="nophone">' + ic("print") + "<b>" + esc(p.alias) + " doesn't use a smartphone.</b><p>Reception checks them in and prints the pass. " + (v.printed ? "A printed pass has been given." : "No printed pass yet.") + "</p>" + (v.printed ? b("printview", ic("print") + "See printed pass", { v: v.id }) : "") + "</div>";
   } else {
     var tk = tickets();
-    h += '<div class="ph-top"><small>Visit Pass · ' + esc(F.name) + '</small><b>' + esc(p.alias) + '</b><span class="tk">' + (nx ? tk[nx.id] : "Done") + "</span></div>";
+    h += '<div class="ph-top"><small>This is your Visit Pass · ' + esc(F.name) + '</small><div class="ph-qr" aria-label="Pass QR code (demo token)">' + qrSvg(v.pass && v.pass.token) + '</div><div class="ph-id"><span>Your number</span><span class="tk">' + (nx ? tk[nx.id] : "Done") + "</span><b>" + esc(p.alias) + "</b></div></div>";
     if (!nx) h += '<div class="ph-now ok">' + ic("ok") + "<b>All done for today.</b><p>Your pass expires at the end of the visit.</p></div>";
     else {
       var d = dept(nx.dept), here = A.some(function (a) { return a.ts.facility != null; });
@@ -378,7 +381,9 @@ function right() {
   h += '<h3>' + esc(d.name) + " " + hhmm(a.time) + '</h3><ul class="gates"><li>' + chk(a.ts.arrived != null) + "Arrived at department" + (a.ts.arrived != null ? " " + hhmm(a.ts.arrived) + " · " + esc((a.by.arrived || {}).id || "") + (a.arrivalVerification === "unverified" ? " (self-reported)" : "") : "") + "</li><li>" + chk(a.ts.registered != null) + "Registration verified" + (a.ts.registered != null ? " " + hhmm(a.ts.registered) + " · " + esc((a.by.registered || {}).id || "") : "") + "</li><li>" + chk(a.ts.ready != null) + "Ready: " + esc(d.readinessLabel) + (a.ts.ready != null ? " " + hhmm(a.ts.ready) : "") + "</li><li>" + chk(a.ts.completed != null) + "Service completed" + (a.ts.completed != null ? " " + hhmm(a.ts.completed) : "") + "</li></ul>";
   // actions available to the current role, with reasons for the ones that aren't
   var mine = Object.keys(EV.ACTIONS).filter(function (k) { return EV.ACTIONS[k].roles.indexOf(role) >= 0 && ["call_next", "open_station", "close_station", "resolve", "book_offer", "offer", "correct", "confirm_change", "propose"].indexOf(k) < 0; });
-  if (mine.length) h += '<h3>Actions as ' + esc(RL[role]) + "</h3><div class=\"acts col\">" + mine.map(function (k) { var ctx = { role: role, appt: a.id, visit: a.visit }; return gate(k, ctx, EV.ACTIONS[k].label, a.id); }).join("") + "</div>";
+  var canNow = mine.filter(function (k) { return EV.can(S, k, { role: role, appt: a.id, visit: a.visit }).ok; }), later = mine.filter(function (k) { return canNow.indexOf(k) < 0; });
+  if (mine.length) h += '<h3>What you can do as ' + esc(RL[role]) + "</h3>" + (canNow.length ? '<div class="acts col">' + canNow.map(function (k) { return gate(k, { role: role, appt: a.id, visit: a.visit }, EV.ACTIONS[k].label, a.id); }).join("") + "</div>" : '<p class="note">Nothing for you to do for ' + esc(p.alias) + " right now.</p>") +
+    (later.length ? '<details class="acts-more"><summary>Not available yet (' + later.length + ')</summary><div class="acts col">' + later.map(function (k) { return gate(k, { role: role, appt: a.id, visit: a.visit }, EV.ACTIONS[k].label, a.id); }).join("") + "</div></details>" : "");
   else h += '<p class="note">' + esc(RL[role]) + " has no patient actions here.</p>";
   if (v.printed || !p.phone) h += b("printview", ic("print") + "Printed pass", { v: v.id });
   // event inspector for this visit
@@ -427,6 +432,131 @@ function printView(vid) {
   w.document.close();
 }
 
+
+/* ---------- hospital floor: play it like a sim ----------
+   A top-down plan of the fictional hospital. Patients walk between the entrance, department desks,
+   waiting chairs and stations according to their derived phase. A yellow "!" marks anyone who needs
+   the role you're playing; click them (or Tab + Enter) to see their journey and act. */
+var PLAN = {
+  W: 1000, H: 650,
+  lobby: { x: 20, y: 320, w: 610, h: 250, name: "Main lobby" },
+  office: { x: 20, y: 30, w: 260, h: 270, name: "Coordinator office" },
+  depts: { lab: { x: 300, y: 30, w: 330, h: 270 }, ecg: { x: 650, y: 30, w: 330, h: 270 }, img: { x: 650, y: 320, w: 330, h: 250 } },
+  door: { x: 90, y: 570 }
+};
+var floorSvg = null, floorNodes = {};
+function needsYou(a, role) {
+  if (!a || a.status !== "scheduled") return null;
+  if (role === "reception") { if (a.phase === "arrived" && EV.can(S, "verify", { role: role, appt: a.id }).ok) return "Verify registration";
+    if ((a.phase === "expected") && Object.keys(S.exceptions).some(function (k) { var x = S.exceptions[k]; return !x.resolved && x.kind === "assist" && x.appt === a.id; })) return "Needs help at the desk"; }
+  if (role === "technician") { var k = primaryFor(a, role); if (k && EV.can(S, k, { role: role, appt: a.id }).ok) return short(EV.ACTIONS[k].label); }
+  if (role === "coordinator") { if (a.risk && !a.risk.resolved && !a.proposal) return "At risk: propose a time";
+    if (Object.keys(S.exceptions).some(function (k) { var x = S.exceptions[k]; return !x.resolved && x.kind === "late" && x.appt === a.id; })) return "Late: review"; }
+  if (role === "scheduler" && a.proposal) return "Confirm new time";
+  return null;
+}
+function vFloor() {
+  var role = U.role.floor, todo = floorPeople().filter(function (x) { return x.need; });
+  var h = '<div class="dh"><h1>' + ic("map") + 'Hospital floor <small>' + esc(F.name) + '</small></h1>' +
+    '<div class="seg" role="group" aria-label="You are playing">' + ["reception", "technician", "coordinator", "manager", "scheduler"].map(function (r) { return b("frole", r === "scheduler" ? "Scheduler (sim.)" : RL[r], { v: r, pressed: role === r, tour: "frole-" + r }); }).join("") + "</div></div>";
+  h += '<div class="fl-todo" role="status">' + (todo.length ? '<b>' + todo.length + ' need' + (todo.length === 1 ? "s" : "") + ' you</b>' + todo.slice(0, 6).map(function (x) { return '<button type="button" class="chip" data-a="sel" data-v="' + x.a.id + '"><i aria-hidden="true">!</i>' + esc(alias(x.a.patient)) + " · " + esc(x.need) + "</button>"; }).join("")
+    : role === "manager" ? "<b>You're the manager.</b> Click a station to open or close it. Watch the waiting chairs fill up."
+    : "<b>Nobody needs a " + esc(RL[role]).toLowerCase() + " right now.</b> Press Play and watch the floor.") + "</div>";
+  h += '<div class="fl-host" id="flhost"></div>';
+  h += '<p class="note">Fictional floor plan. Patients are synthetic. Colours are backed by text: hover or focus a person to read their status.</p>';
+  return h;
+}
+function floorPeople() {
+  var out = [], role = U.role.floor;
+  Object.keys(S.visits).forEach(function (vid) {
+    var A = EV.visitAppts(S, vid); if (!A.length) return;
+    var cur = A.filter(function (a) { return a.status === "scheduled" && a.phase !== "completed"; })[0];
+    var lastDone = A.filter(function (a) { return a.ts.completed != null; }).sort(function (x, y) { return y.ts.completed - x.ts.completed; })[0];
+    if (!cur) { if (lastDone && S.now - lastDone.ts.completed < 4) out.push({ a: lastDone, where: "exit" }); return; }
+    var late = Object.keys(S.exceptions).some(function (k) { var x = S.exceptions[k]; return !x.resolved && x.kind === "late" && x.appt === cur.id; });
+    var where = cur.phase === "expected" ? (late ? "missing" : cur.time - S.now <= 20 ? "outside" : null) : cur.phase === "at_facility" ? "lobby" : cur.phase;
+    if (!where) return;
+    out.push({ a: cur, where: where, need: needsYou(cur, role) });
+  });
+  return out;
+}
+function layout(people) {
+  var pos = {}, cnt = {};
+  function n(k) { cnt[k] = (cnt[k] || 0) + 1; return cnt[k] - 1; }
+  people.forEach(function (x) {
+    var a = x.a, d = PLAN.depts[a.dept], i, P;
+    if (x.where === "outside" || x.where === "missing") { i = n("out"); P = [40 + (i % 20) * 40, 616]; }
+    else if (x.where === "exit") { i = n("exit"); P = [40 + (i % 6) * 26, 540]; }
+    else if (x.where === "lobby") { i = n("lobby"); P = [250 + (i % 10) * 34, 470 - Math.floor(i / 10) * 34]; }
+    else if (x.where === "arrived") { i = n("desk" + a.dept); P = [d.x + 40 + (i % 5) * 34, d.y + 104 + Math.floor(i / 6) * 26]; }
+    else if (x.where === "registered" || x.where === "waiting") { i = n("wait" + a.dept); P = [d.x + 34 + (i % 6) * 32, d.y + 168 + Math.floor(i / 6) * 34]; }
+    else { var st = S.stations[a.station], k = EV.stationsOf(S, a.dept).indexOf(st); P = [d.x + d.w - 112, d.y + 70 + Math.max(0, k) * 70]; }
+    pos[a.patient] = P;
+  });
+  return pos;
+}
+var SVGNS = "http://www.w3.org/2000/svg";
+function el(tag, attrs, parent) { var n = document.createElementNS(SVGNS, tag); Object.keys(attrs || {}).forEach(function (k) { n.setAttribute(k, attrs[k]); }); if (parent) parent.appendChild(n); return n; }
+function drawFloor() {
+  var host = $("flhost"); if (!host) return;
+  if (!floorSvg) { floorSvg = el("svg", { viewBox: "0 0 " + PLAN.W + " " + PLAN.H, class: "flsvg", role: "group", "aria-label": "Hospital floor plan" }); }
+  if (floorSvg.parentNode !== host) host.appendChild(floorSvg);
+  // static plan + stations (redrawn: cheap, no animation needed)
+  var plan = floorSvg.querySelector(".plan") || el("g", { class: "plan" }, floorSvg);
+  var ppl = floorSvg.querySelector(".ppl") || el("g", { class: "ppl" }, floorSvg);
+  floorSvg.appendChild(ppl);
+  plan.innerHTML = planMarkup();
+  // people: keyed nodes so moves animate
+  var people = floorPeople(), pos = layout(people), seen = {}, tk = tickets();
+  people.forEach(function (x) {
+    var a = x.a, id = a.patient, P = pos[id], g = floorNodes[id], pt = S.patients[id];
+    if (!g) {
+      g = floorNodes[id] = el("g", { class: "pp", tabindex: "0", role: "button", "data-a": "sel" }, ppl);
+      g.style.transform = "translate(" + PLAN.door.x + "px," + (PLAN.H - 10) + "px)";
+      el("circle", { class: "pp-ring", r: 18 }, g); el("circle", { class: "pp-body", r: 13 }, g);
+      el("text", { class: "pp-ini", y: 4, "text-anchor": "middle" }, g); el("text", { class: "pp-tk", y: 27, "text-anchor": "middle" }, g);
+      var bub = el("g", { class: "pp-need", transform: "translate(11,-17)" }, g); el("circle", { r: 9 }, bub); el("text", { y: 4, "text-anchor": "middle" }, bub).textContent = "!";
+      el("title", {}, g);
+      void g.getBoundingClientRect();
+    }
+    seen[id] = 1;
+    g.setAttribute("data-v", a.id);
+    g.setAttribute("class", "pp ph-" + (x.where === "missing" ? "missing" : x.where === "exit" ? "exit" : a.phase) + (x.need ? " need" : "") + (U.sel && S.appts[U.sel] && S.appts[U.sel].patient === id ? " sel" : "") + (!pt.phone ? " nophone" : "") + (a.priority ? " prio" : ""));
+    var label = pt.alias + ", " + (x.where === "missing" ? "not arrived, late review" : x.where === "outside" ? "on the way, appointment " + hhmm(a.time) : x.where === "exit" ? "leaving, visit complete" : PL[a.phase] + " at " + dept(a.dept).name) + (x.need ? ". Needs you: " + x.need : "");
+    g.setAttribute("aria-label", label); g.querySelector("title").textContent = label;
+    g.querySelector(".pp-ini").textContent = pt.alias.charAt(0);
+    g.querySelector(".pp-tk").textContent = tk[a.id] || "";
+    g.style.transform = "translate(" + P[0] + "px," + P[1] + "px)";
+  });
+  Object.keys(floorNodes).forEach(function (id) { if (!seen[id]) { floorNodes[id].remove(); delete floorNodes[id]; } });
+}
+function planMarkup() {
+  var h = "", role = U.role.floor;
+  function room(r, title, sub, cls) { return '<g class="room ' + (cls || "") + '"><rect x="' + r.x + '" y="' + r.y + '" width="' + r.w + '" height="' + r.h + '" rx="18"/><text class="rt" x="' + (r.x + 16) + '" y="' + (r.y + 26) + '">' + esc(title) + '</text>' + (sub ? '<text class="rs" x="' + (r.x + 16) + '" y="' + (r.y + 44) + '">' + esc(sub) + "</text>" : "") + "</g>"; }
+  h += '<rect class="ground" x="0" y="0" width="' + PLAN.W + '" height="' + PLAN.H + '"/>';
+  h += '<rect class="street" x="0" y="590" width="' + PLAN.W + '" height="60"/><text class="rs" x="660" y="630">Outside · patients on their way</text>';
+  h += room(PLAN.lobby, "Main lobby", "Front desk · main entrance kiosk", "lobby");
+  h += '<rect class="desk" x="40" y="380" width="120" height="26" rx="8"/><text class="dt" x="100" y="398" text-anchor="middle">Front desk</text>';
+  h += '<g class="kiosk-ic"><rect x="190" y="520" width="26" height="40" rx="6"/><text class="dt" x="203" y="514" text-anchor="middle">Kiosk</text></g>';
+  h += '<rect class="doorway" x="60" y="562" width="70" height="16" rx="4"/><text class="dt" x="95" y="555" text-anchor="middle">Entrance</text>';
+  var open = Object.keys(S.exceptions).filter(function (k) { return !S.exceptions[k].resolved; }).length, risk = Object.keys(S.appts).filter(function (k) { var a = S.appts[k]; return a.risk && !a.risk.resolved && a.status === "scheduled"; }).length;
+  h += '<g class="office" data-a="frole" data-v="coordinator" role="button" tabindex="0" aria-label="Coordinator office: ' + open + ' open exceptions. Play as coordinator">' + room(PLAN.office, "Coordinator office", open + " open · " + risk + " at risk", "office" + (open ? " alert" : "")) +
+    '<circle class="staff" cx="150" cy="170" r="12"/><text class="dt" x="150" y="200" text-anchor="middle">Coordinator</text>' + (open ? '<g class="pp-need on" transform="translate(166,150)"><circle r="10"/><text y="4" text-anchor="middle">' + open + "</text></g>" : "") + "</g>";
+  F.departments.forEach(function (d) {
+    var r = PLAN.depts[d.id], st = EV.stationsOf(S, d.id), dl = S.depts[d.id], paused = dl.delayUntil > S.now;
+    h += room(r, d.name, d.where, "dept d-" + d.id + (paused ? " paused" : ""));
+    h += '<rect class="desk" x="' + (r.x + 16) + '" y="' + (r.y + 60) + '" width="110" height="22" rx="7"/><text class="dt" x="' + (r.x + 71) + '" y="' + (r.y + 75) + '" text-anchor="middle">Reception</text><circle class="staff" cx="' + (r.x + 140) + '" cy="' + (r.y + 71) + '" r="9"/>';
+    for (var i = 0; i < 12; i++) h += '<rect class="chair" x="' + (r.x + 24 + (i % 6) * 32) + '" y="' + (r.y + 158 + Math.floor(i / 6) * 34) + '" width="20" height="20" rx="5"/>';
+    h += '<text class="rs" x="' + (r.x + 24) + '" y="' + (r.y + 150) + '">Waiting</text>';
+    st.forEach(function (s, k) {
+      var x = r.x + r.w - 92, y = r.y + 44 + k * 70, mgr = role === "manager";
+      h += '<g class="stn-f ' + (s.open ? "open" : "closed") + (mgr ? " clickable" : "") + '"' + (mgr ? ' data-a="' + (s.open ? "close_station" : "open_station") + '" data-v="' + s.id + '" role="button" tabindex="0" data-tour="' + (s.open ? "close_station" : "open_station") + '" aria-label="' + esc(s.name) + (s.open ? ", open. Click to close" : ", closed. Click to open") + '"' : "") + '><rect x="' + x + '" y="' + y + '" width="80" height="56" rx="10"/><text class="dt" x="' + (x + 40) + '" y="' + (y + 18) + '" text-anchor="middle">' + esc(s.name.replace("Collection", "Coll.")) + '</text><text class="ds" x="' + (x + 40) + '" y="' + (y + 46) + '" text-anchor="middle">' + (s.open ? (s.appt ? "Busy" : "Free") : mgr ? "Closed · open" : "Closed") + "</text>" + (s.open ? '<circle class="staff" cx="' + (x + 66) + '" cy="' + (y + 30) + '" r="8"/>' : "") + "</g>";
+    });
+    if (paused) h += '<g class="pause-tag"><rect x="' + (r.x + 150) + '" y="' + (r.y + 10) + '" width="' + (r.w - 166) + '" height="26" rx="13"/><text x="' + (r.x + 160) + '" y="' + (r.y + 28) + '">Paused until ' + hhmm(dl.delayUntil) + "</text></g>";
+  });
+  return h;
+}
+
 /* ---------- render ---------- */
 function mstep() {
   if (!U.guided || sim.over()) return "";
@@ -434,7 +564,7 @@ function mstep() {
   return st ? '<div class="mstep" role="note"><small>Step ' + (sim.stepIndex() + 1) + " of " + sc().steps.length + "</small> " + esc(st.text) + "</div>" : "";
 }
 function main() {
-  return mstep() + { overview: vOverview, dept: vDept, coord: vCoord, leadership: vLeader, patient: vPatient, kiosk: vKiosk, display: vDisplay, config: vConfig, events: vEvents }[U.view]();
+  return mstep() + { floor: vFloor, overview: vOverview, dept: vDept, coord: vCoord, leadership: vLeader, patient: vPatient, kiosk: vKiosk, display: vDisplay, config: vConfig, events: vEvents }[U.view]();
 }
 function render() {
   if (!sim) return;
@@ -450,6 +580,7 @@ function render() {
   Object.keys(parts).forEach(function (k) { if (last[k] !== parts[k]) { $(k).innerHTML = parts[k]; last[k] = parts[k]; } });
   if (fid && $(fid) && document.activeElement !== $(fid)) { $(fid).focus(); try { $(fid).setSelectionRange(fpos, fpos); } catch (e) {} }
   else if (fkey && !document.body.contains(ae)) { var n = document.querySelector('[data-a="' + fkey[0] + '"]' + (fkey[1] != null ? '[data-v="' + fkey[1] + '"]' : "")); if (n) n.focus({ preventScroll: true }); }
+  if (U.view === "floor") drawFloor();
   // highlight the next step's control in guided mode
   document.querySelectorAll(".hint").forEach(function (n) { n.classList.remove("hint"); });
   if (U.guided && !sim.over()) { var st = sc().steps[sim.stepIndex()]; if (st) { var t = document.querySelector('[data-tour="' + st.target + '"]:not([disabled])'); if (t) t.classList.add("hint"); } }
@@ -463,7 +594,8 @@ var A = {
   play: function () { U.playing = !U.playing; },
   next: function () { var ev = sim.next(); S = sim.state(); if (ev.length) announce(ev.filter(function (e) { return feedTypes.test(e.type); }).map(say).join(" ")); },
   speed: function (v) { U.speed = +v; },
-  mode: function (v) { U.guided = v === "g"; },
+  mode: function (v) { U.guided = v === "g"; if (!U.guided && ["patient", "kiosk"].indexOf(U.view) >= 0) U.view = "floor"; },
+  frole: function (v) { U.role.floor = v; if (v === "reception" || v === "technician" || v === "manager") U.role.dept = v; if (v === "coordinator" || v === "scheduler") U.role.coord = v; },
   reset: function () { if (U.debriefShown || confirm("Reset this scenario? The simulated day starts again from the same seed.")) { U.debriefSeen = false; load(U.scenario); } },
   nextsc: function () { var i = SC.LIST.findIndex(function (x) { return x.id === U.scenario; }); U.debriefSeen = false; load(SC.LIST[(i + 1) % SC.LIST.length].id); },
   help: function () { U.help = !U.help; },
@@ -510,6 +642,7 @@ document.addEventListener("change", function (e) {
 document.addEventListener("input", function (e) { if (e.target.id === "reason" && U.confirm) U.confirm.reason = e.target.value; if (e.target.id === "q") { U.q = e.target.value; render(); } });
 document.addEventListener("keydown", function (e) {
   if (e.key === "Escape" && (U.confirm || U.help || U.debriefShown)) { U.confirm = null; U.help = false; U.debriefShown = false; render(); return; }
+  if ((e.key === "Enter" || e.key === " ") && e.target.getAttribute && e.target.getAttribute("role") === "button" && e.target.tagName.toLowerCase() === "g") { e.preventDefault(); e.target.dispatchEvent(new MouseEvent("click", { bubbles: true })); return; }
   if (e.code === "Space" && !/INPUT|SELECT|TEXTAREA|BUTTON/.test(e.target.tagName)) { e.preventDefault(); U.playing = !U.playing; render(); }
 });
 var acc = 0;
@@ -522,6 +655,6 @@ setInterval(function () {
 
 var q = new URLSearchParams(location.search);
 load(SC.LIST.some(function (x) { return x.id === q.get("scenario"); }) ? q.get("scenario") : "normal");
-if (q.get("tour") === "off") { U.guided = false; render(); }
+if (q.get("tour") === "off") { U.guided = false; U.view = "floor"; render(); }
 window.SlotIQSim = { get sim() { return sim; }, get state() { return S; }, U: U, render: render };
 })();

@@ -17,9 +17,24 @@ Nothing is sent anywhere or stored; the simulator writes no browser storage.
 
 | | |
 |---|---|
-| ![Patient pass](screens/patient-pass.webp) | ![Department queue](screens/department-queue.webp) |
-| ![Department board](screens/department-board.webp) | ![Coordinator, late arrival](screens/coordinator-late.webp) |
+| ![Hospital floor](screens/hospital-floor.webp) | ![Patient pass](screens/patient-pass.webp) |
+| ![Department queue](screens/department-queue.webp) | ![Coordinator, late arrival](screens/coordinator-late.webp) |
 | ![Debrief](screens/debrief.webp) | ![Overview page](screens/overview.webp) |
+
+## Playing it like a sim
+
+Free play opens on the **Hospital floor**: a top-down plan of the fictional hospital. Pick who you are
+(Reception, Technician, Coordinator, Manager or the simulated Scheduler) and press Play.
+
+- Patients walk in from outside, through the lobby, to each department's reception desk, the waiting chairs and a station.
+  Where they stand comes from their derived phase, so the floor always matches the event log.
+- A yellow **!** bobs over anyone who needs the role you're playing (verify registration, call, confirm readiness,
+  start, complete, review a late arrival, propose a time, confirm a change). The bar above the floor lists them.
+- Click a person (or Tab to them and press Enter) to open their journey on the right and act.
+- As Manager, click a station to open or close it. The coordinator office shows open exceptions; click it to play coordinator.
+- The table, board, coordinator and leadership screens are still there for the detail.
+
+The simulator uses the existing demo's look: navy header, Slot IQ mark, teal gradients, pill buttons and rounded panels.
 
 ## Files
 
@@ -27,7 +42,7 @@ Nothing is sent anywhere or stored; the simulator writes no browser storage.
 |---|---|
 | `sim/events.js` | Event core (`SlotIQEvents`): log, ingestion, derive, actions and permissions, metrics. UMD, no dependencies |
 | `sim/scenarios.js` | Facility configuration, scenarios 1–5 and the seeded simulation driver (`SlotIQScenarios`) |
-| `sim/ui.js` | Browser UI. Every view renders from `derive(log, now)` |
+| `sim/ui.js` | Browser UI, including the hospital floor. Every view renders from `derive(log, now)` |
 | `sim/sim.css` | Simulator styles |
 | `simulator/index.html` | Simulator page |
 | `overview/index.html` | Product page (uses `/assets/css/site.css` and the site nav and footer) |
