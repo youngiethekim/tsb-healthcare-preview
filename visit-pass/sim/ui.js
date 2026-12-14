@@ -140,7 +140,7 @@ function top() {
     '<label class="tb-sc"><span class="sr">Scenario</span><select id="scsel" aria-label="Scenario">' + k.map(function (x) { return '<option value="' + x.id + '"' + (x.id === s.id ? " selected" : "") + ">" + x.n + ". " + esc(x.title) + "</option>"; }).join("") + "</select></label>" +
     '<div class="seg" role="group" aria-label="Mode">' + b("mode", "Guided tour", { v: "g", pressed: U.guided }) + b("mode", "Free play", { v: "f", pressed: !U.guided }) + "</div>" +
     '<label class="tb-auto"><input type="checkbox" id="autoall"' + (sim.autoAll ? " checked" : "") + "> Auto-run everyone</label>" +
-    b("reset", ic("reset") + "Reset") + b("help", ic("help") + "Help", { pressed: U.help });
+    b("reset", ic("reset") + "Reset") + b("help", ic("help") + "Help", { pressed: U.help }) + '<a class="tb-game" href="../lab/">Play a lab day</a>';
 }
 
 /* ---------- left sidebar ---------- */

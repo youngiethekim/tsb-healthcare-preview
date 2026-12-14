@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab day | Slot IQ</title>
+<meta name="description" content="Run a hospital lab for a morning: check people in, call them to a chair and draw blood. A Slot IQ Visit Pass game with synthetic patients.">
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="../../assets/img/favicon.svg">
+<link rel="stylesheet" href="../sim/labgame.css">
+</head>
+<body>
+<header class="lg-top">
+  <div class="brand"><span class="logo" aria-hidden="true"><i></i><i></i></span><b>Slot IQ</b><span class="game">Lab day</span></div>
+  <div class="clock" aria-label="Simulated time"><small>Time</small><b id="clock">07:58</b></div>
+  <button id="play" class="btn pri" aria-pressed="false">▶ Play</button>
+  <div class="seg" role="group" aria-label="Speed"><button class="btn" data-speed="0">Slow</button><button class="btn" data-speed="1">Normal</button><button class="btn" data-speed="2">Fast</button></div>
+  <div class="stats" id="stats"></div>
+  <div class="links"><button id="restart" class="btn">Restart</button><a class="btn" href="../simulator/?tour=off">Full simulator</a></div>
+</header>
+<p class="todo" id="todo" role="status"></p>
+<main class="stage" id="stage">
+  <div class="menu" id="menu" hidden role="dialog" aria-label="What to do"></div>
+  <div class="ov" id="ov" hidden></div>
+</main>
+<ol class="feed" id="feed" aria-label="What just happened"></ol>
+<p class="flag">Fictional lab · synthetic patients · nothing is sent or saved</p>
+<div class="sr" id="live" role="status" aria-live="polite"></div>
+<script src="../sim/events.js"></script>
+<script src="../sim/scenarios.js"></script>
+<script src="../sim/labgame.js"></script>
+</body>
+</html>

@@ -162,13 +162,27 @@
       }
     }
   ];
+  /* Games: single-department scenarios played by hand (not in the guided list). */
+  var GAMES = {
+    labday: {
+      id: "labday", n: 0, title: "Lab day", start: "07:58", seed: 71, guided: false, autoStaff: false,
+      objective: "Run the morning lab. Check people in, call them to a chair and draw blood. Keep waits short and patients happy.",
+      initial: "17 booked patients and 4 walk-ins between 08:00 and 09:10. Two chairs open; a third can be opened.",
+      expected: "Fewer, shorter waits when you keep chairs busy and open the third chair during the rush.",
+      patients: bg(5, [["lab", "blood", "08:00"], ["lab", "blood", "08:00"], ["lab", "blood", "08:05"], ["lab", "blood", "08:10"], ["lab", "blood", "08:10"], ["lab", "blood", "08:15"], ["lab", "blood", "08:20"], ["lab", "blood", "08:25"], ["lab", "blood", "08:30"], ["lab", "blood", "08:30"], ["lab", "blood", "08:35"], ["lab", "blood", "08:40"], ["lab", "blood", "08:45"], ["lab", "blood", "08:50"], ["lab", "blood", "08:55"], ["lab", "blood", "09:00"],
+        ["lab", "blood", "08:03", true], ["lab", "blood", "08:12", true], ["lab", "blood", "08:27", true], ["lab", "blood", "08:44", true]]).concat([{ alias: "Mei L.", id: "SIM-4002", phone: false, needs: "Prefers large print", appts: [["lab", "blood", "08:35"]], auto: true }]),
+      steps: [],
+      done: function (S) { var A = Object.keys(S.appts).map(function (k) { return S.appts[k]; }); return A.length > 0 && A.every(function (a) { return a.status !== "scheduled"; }); },
+      debrief: function () { return []; }
+    }
+  };
   function fmtMin(x) { return x == null ? "–" : Math.round(x) + " min"; }
   function exOpen(S, kind) { return Object.keys(S.exceptions).some(function (k) { return S.exceptions[k].kind === kind && !S.exceptions[k].resolved; }); }
 
   /* ---------- the driver ---------- */
   function create(id, opts) {
     opts = opts || {};
-    var sc = LIST.filter(function (s) { return s.id === id; })[0] || LIST[0], F = opts.facility || FACILITY;
+    var sc = opts.scenario || GAMES[id] || LIST.filter(function (s) { return s.id === id; })[0] || LIST[0], F = opts.facility || FACILITY;
     var sim = { sc: sc, F: F, log: EV.newLog(), now: T(sc.start) - 1, autoStaff: opts.autoStaff != null ? opts.autoStaff : sc.autoStaff !== false, autoAll: opts.autoAll != null ? opts.autoAll : !!sc.autoAll,
       plan: {}, scriptDone: {}, triggersDone: {}, seen: {}, featuredVisit: null, featuredAppt: null, errors: [], hooks: opts.hooks || null };
     var r = rng(sc.seed), seedT = sim.now, pn = 0;
@@ -280,7 +294,7 @@
     return sim;
   }
 
-  var api = { FACILITY: FACILITY, LIST: LIST, create: create, T: T };
+  var api = { FACILITY: FACILITY, LIST: LIST, GAMES: GAMES, create: create, T: T };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.SlotIQScenarios = api;
 })(this);

@@ -51,6 +51,7 @@ code{font-size:12px;background:var(--sunk);padding:1px 4px;border-radius:4px;wor
 .tb .b.pri{background:var(--mint);border-color:var(--mint);color:#06192b;box-shadow:0 6px 16px rgba(19,181,177,.3)}
 .tb .seg{background:rgba(255,255,255,.08)}.tb .seg .b{background:transparent;border-color:transparent}
 .tb .seg .b[aria-pressed="true"]{background:var(--mint);color:#06192b}
+.tb-game{margin-left:auto;font:800 13.5px var(--font);background:#ffc93c;color:#06192b;border-radius:999px;padding:9px 16px;text-decoration:none;min-height:36px;display:inline-flex;align-items:center}.tb-game:hover{filter:brightness(1.05)}
 .tb-clock{display:flex;flex-direction:column;line-height:1.05;padding:2px 12px;border-left:3px solid var(--mint)}
 .tb-clock small{font-size:10.5px;color:#c9d3df;text-transform:uppercase;letter-spacing:.08em;font-weight:700}
 .tb-clock b{font-size:24px;font-variant-numeric:tabular-nums}
