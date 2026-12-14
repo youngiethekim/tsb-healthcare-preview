@@ -58,6 +58,7 @@ var IC={
   wallet:'<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M15.5 14.5h2.5"/>',
   car:'<path d="M5 16l1.5-5.5A2 2 0 0 1 8.4 9h7.2a2 2 0 0 1 1.9 1.5L19 16M4 16h16v3H4zM7.5 19v1.5M16.5 19v1.5"/>',
   play:'<circle cx="12" cy="12" r="9"/><path d="M10 8.5l5.5 3.5-5.5 3.5z"/>',
+  pause:'<circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/>',
   globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/>',
   star:'<path d="M12 3l2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 16.9 6.6 19.8l1.1-6.1L3.2 9.4l6.1-.8z"/>',
   mail:'<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 6.5l8.5 6 8.5-6"/>',
@@ -255,6 +256,8 @@ function railSub(id) {
     case "rules": return E.RULES.filter(function (R) { return S.rules[R.id]; }).length + " on";
     case "insight": return n(function (p) { return p.state === "finished"; }) + " seen";
     case "setup": return "Components";
+    case "floor": return VP.floor ? VP.floor.sub() : "";
+    case "modeller": return VP.modeller ? VP.modeller.site.presets.length + " set-ups" : "";
   }
   return "";
 }

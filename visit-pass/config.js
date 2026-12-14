@@ -16,7 +16,11 @@ window.VISIT_PASS_CONFIG = {
   //   display   Waiting room display                 stations  Station hub (staff)
   //   rules     Visit rules                          insight   Analytics
   //   selfbook  Pick-your-time invitations           setup     Pick components
+  //   floor     Play a day (3-D floor simulation)    modeller  Set-up modeller
   components: null,
+
+  // Set-up simulator site for "Play a day" and "Set-up modeller" (labsites.js).
+  labsim: "lab",
 
   // Links to other demos, shown as tabs next to "I am the patient / I am staff".
   demoTabs: [{ label: "Cardiff COP demo", href: "cardiff/" }],

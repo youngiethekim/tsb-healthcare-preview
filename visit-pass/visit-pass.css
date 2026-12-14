@@ -1121,3 +1121,93 @@ body{background:var(--alt);font-size:15px}
 .hud #tabs{flex-direction:row;gap:8px}
 .hud .stat{background:transparent!important;border:0!important;padding:0!important;border-radius:0!important;color:#fff;min-width:0;box-shadow:none!important}
 .hud .stat small{color:#c9d3df!important}.hud .stat b{color:#fff!important}
+
+/* ---------- Play a day + Set-up modeller (views/floor.js, views/modeller.js) ---------- */
+.mseg{display:inline-flex;background:var(--sunk);border-radius:999px;padding:3px;gap:2px;flex-wrap:wrap}
+.mseg button{border:0;background:transparent;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700;color:var(--muted)}
+.mseg button[aria-pressed="true"]{background:var(--surface);color:var(--brand);box-shadow:0 1px 4px rgba(14,33,69,.12)}
+.btn.sm{padding:5px 11px;font-size:13px}
+.btn .ic{width:18px;height:18px}
+.flbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:8px}
+.flgap{flex:1}
+.flwhat{margin:0 0 12px}
+.flgrid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start}
+.flcanvas{position:relative;background:#fbfdfe;border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.flcanvas canvas{display:block;width:100%;cursor:pointer}
+.flside{display:flex;flex-direction:column;gap:12px}
+.flclock{background:var(--navy);color:#fff;border-radius:16px;padding:12px 16px;display:flex;flex-direction:column}
+.flclock b{font-size:30px;font-variant-numeric:tabular-nums;line-height:1.1}
+.flclock span{font-size:12.5px;color:#bccbe6}
+.flnext{width:100%;justify-content:flex-start;text-align:left;background:#16a34a;border-color:#16a34a;color:#fff;padding:12px 14px;border-radius:14px;box-shadow:0 6px 16px rgba(22,163,74,.3);margin-top:10px}
+.flnext span{flex:1;font-size:14px}
+.flnext kbd{font:700 11px var(--body);background:rgba(255,255,255,.2);border-radius:6px;padding:2px 6px}
+.flnext[disabled]{background:var(--sunk);border-color:var(--line);color:var(--muted);box-shadow:none}
+.flwarn{background:var(--bad-tint);color:var(--bad);border-radius:10px;padding:8px 10px;font-weight:700;font-size:13px;margin:8px 0 0}
+.flkpis{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.flkpis div{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column}
+.flkpis small{font-size:11.5px;color:var(--muted);font-weight:700}
+.flkpis b{font-size:19px;font-variant-numeric:tabular-nums}
+.flkpis .warn{background:var(--amber-tint)}.flkpis .warn b{color:var(--amber-text)}
+.flkpis .bad{background:var(--bad-tint)}.flkpis .bad b{color:var(--bad)}
+.fllog{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:10px}
+.fllog>small{font-size:11.5px;color:var(--muted);font-weight:800;text-transform:uppercase;letter-spacing:.04em}
+.fllog div{display:flex;gap:8px;align-items:baseline;font-size:13px;padding:3px 0;border-top:1px solid var(--sunk)}
+.fllog div:first-of-type{border-top:0}
+.fllog b{min-width:48px}.fllog span{flex:1;color:var(--muted)}.fllog i{font-style:normal;color:var(--muted);font-variant-numeric:tabular-nums}
+.flhow{padding:12px 14px}.flhow summary{font-weight:800;cursor:pointer}
+.flhow ol{margin:8px 0 0 18px;padding:0;font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+.fllegend{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:var(--muted);font-weight:700}
+.fllegend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.flend{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,92%);box-shadow:0 20px 50px rgba(10,39,64,.3)}
+.flend table,.mdtable table,.mdmx table{width:100%;border-collapse:collapse;font-size:13.5px}
+.flend th,.flend td{padding:6px 8px;border-bottom:1px solid var(--sunk);text-align:left}
+.flend td{font-variant-numeric:tabular-nums;font-weight:700}
+.flacts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.mdhead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:flex-start}
+.mdhead>div:first-child{display:flex;flex-direction:column}
+.mdhead small{font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;font-weight:800;color:var(--muted)}
+.mdhead b{font-size:19px}.mdhead span{color:var(--muted);font-size:13.5px}
+.mdctl{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.mddesc{margin:8px 0 12px}
+.mdprog{position:relative;height:30px;background:var(--sunk);border-radius:999px;overflow:hidden;margin-bottom:12px}
+.mdprog i{position:absolute;inset:0 auto 0 0;background:var(--bright);transition:width .2s}
+.mdprog span{position:relative;display:block;text-align:center;line-height:30px;font-weight:700;font-size:13px;color:var(--ink)}
+.mdverdict{display:flex;gap:12px;align-items:flex-start;background:var(--good-tint);border:1px solid #a7dfc4;border-radius:16px;padding:14px 16px;margin-bottom:12px}
+.mdverdict .ic{width:26px;height:26px;color:var(--good);flex:none}
+.mdverdict div{display:flex;flex-direction:column}
+.mdverdict small{font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--good)}
+.mdverdict b{font-size:18px}.mdverdict span{font-size:14px;color:var(--ink)}
+.mdtable{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:16px;margin-bottom:6px}
+.mdtable th,.mdtable td,.mdmx th,.mdmx td{padding:9px 10px;border-bottom:1px solid var(--sunk);text-align:left;vertical-align:top}
+.mdtable th,.mdmx th,.flend th{text-transform:none;letter-spacing:0;color:var(--ink);font-size:13.5px}
+.mdtable thead th,.mdmx thead th{font-size:12.5px;min-width:92px}
+.mdtable td,.mdtable th,.mdmx td,.mdmx th{border-top:0}
+.mdtable thead small,.mdmx thead small,.mdtable tbody th small{display:block;font-weight:600;color:var(--muted);font-size:11px;white-space:normal;max-width:200px}
+.mdtable tbody th{min-width:190px}
+.mdtable td{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.mdtable td.ok{background:#eefaf3;color:var(--good)}.mdtable td.no{background:#fdf1ef;color:var(--bad)}
+.mdtable td.mbest{font-weight:900;text-decoration:underline;text-underline-offset:3px}
+.mdtable td.pend{color:var(--muted)}
+.mdtable tr.best th b::after{content:"Best";margin-left:8px;background:var(--good);color:#fff;font-size:10.5px;padding:2px 7px;border-radius:999px;vertical-align:2px}
+.mdkey{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12.5px;margin-bottom:12px}
+.mdkey .k{display:inline-block;width:14px;height:14px;border-radius:4px}.mdkey .k.ok{background:#d6f1e3}.mdkey .k.no{background:#fbdcd7}
+.mdbars{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.mdb{display:grid;grid-template-columns:150px 1fr 70px;gap:8px;align-items:center;font-size:13px;margin:6px 0}
+.mdb span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mdb i{height:14px;background:var(--sunk);border-radius:999px;overflow:hidden}
+.mdb u{display:block;height:100%;background:var(--teal);border-radius:999px}
+.mdb u.ok{background:#2fbf71}.mdb u.no{background:#e0605e}
+.mdb b{text-align:right;font-variant-numeric:tabular-nums}
+.mdmx{margin-bottom:12px}.mdmxh{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.mdmxh h3{margin:0}
+.mdmx table{margin-top:10px}
+.mdpicks{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin-bottom:14px}
+.mdpick{display:flex;flex-direction:column;gap:3px;text-align:left;border:1.5px solid var(--line);background:var(--surface);border-radius:14px;padding:10px 12px}
+.mdpick small{color:var(--muted);font-size:12px}
+.mdpick[aria-pressed="true"]{border-color:var(--teal);background:var(--brand-soft)}
+.mdcustom{border-top:1px solid var(--line);padding-top:12px}
+.mdlevers{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin-top:10px}
+.mdlever small{display:block;font-weight:800;font-size:12px;color:var(--muted);margin-bottom:4px}
+.mdlever .mseg button{padding:5px 10px;font-size:12.5px}
+.mdhow{margin-top:12px}.mdhow summary{font-weight:800;cursor:pointer}.mdhow p,.mdhow li{font-size:13.5px;color:var(--muted)}.mdhow ul{padding-left:18px}
+@media (max-width:980px){.flgrid{grid-template-columns:1fr}.mdbars{grid-template-columns:1fr}}
+@media (max-width:560px){.mdb{grid-template-columns:100px 1fr 60px}.flbar .mseg button{padding:5px 8px}}

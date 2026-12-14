@@ -14,7 +14,8 @@
   "use strict";
   function set(k, v) { C[k] = v; }
 
-  set("components", ["process", "pass", "flow", "journeys", "itinerary", "kiosk", "display", "stations", "rules", "insight"]);
+  set("components", ["process", "pass", "flow", "floor", "modeller", "journeys", "itinerary", "kiosk", "display", "stations", "rules", "insight"]);
+  set("labsim", "cop");                     // Play a day + Set-up modeller run the clinic model in labsites.js
   set("locale", "en-GB");
   set("timeFormat", "24h");
   set("languages", ["English", "Cymraeg", "Français", "中文", "ਪੰਜਾਬੀ", "Español"]);

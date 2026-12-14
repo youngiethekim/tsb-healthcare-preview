@@ -138,10 +138,42 @@ const url = (q, h) => B + (q ? "?" + q : "") + (h ? "#" + h : "");
   const href = await page.locator(".yours a").getAttribute("href");
   ok(/components=/.test(href) && !/insight/.test(href), "setup builds a link for the picked components");
 
+  /* ---- Play a day + Set-up modeller ---- */
+  await page.goto(url("", "floor"));
+  await page.waitForSelector("#flcv");
+  await page.click('[data-a="flspeed"][data-v="3"]'); await page.click('[data-a="flrun"]');
+  await page.waitForTimeout(3000);
+  const seen = async () => +(await page.locator(".flkpis div").first().locator("b").textContent());
+  ok(await seen() > 0, "Play a day: Slot IQ runs the floor and patients are seen (" + await seen() + ")");
+  ok(await page.evaluate(() => { const c = document.getElementById("flcv"), d = c.getContext("2d").getImageData(c.width / 2, c.height / 2, 1, 1).data; return c.width > 300 && d[3] > 0; }), "the floor is drawn");
+  await page.click('[data-a="flmode"][data-v="manual"]');
+  await page.click('[data-a="flspeed"][data-v="0"]');
+  await page.waitForTimeout(1200);
+  const s0 = await page.evaluate(() => VP.floor.state().S.events.length);
+  for (let i = 0; i < 6; i++) { await page.keyboard.press("Space"); await page.waitForTimeout(120); }
+  ok(await page.evaluate(() => VP.floor.state().S.events.length) > s0 || await page.locator(".flnext[disabled]").count() === 1, "Manual: Space plays the lit move");
+  ok(/Check out|Send|Call|Put|Nothing/.test(await page.locator(".flnext").textContent()), "Manual: one green next-move button");
+  await page.evaluate(() => { const F = VP.floor.state(); F.speed = 3; for (let i = 0; i < 4000 && !F.end; i++) { VP.floor.play(VP.floor.topMove()); window.SlotIQLabSim.tick(F.S); if (window.SlotIQLabSim.over(F.S)) break; } });
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: OUT + "5-floor.png" });
+  ok(await page.locator(".flend").count() === 1 && /Slot IQ, same day/.test(await page.locator(".flend").textContent()), "end of a manual day compares you with Slot IQ on the same day");
+  await page.goto(url("", "modeller"));
+  await page.click('[data-a="mdn"][data-v="20"]');
+  await page.waitForFunction(() => !document.querySelector(".mdprog") && document.querySelector(".mdverdict"), null, { timeout: 60000 });
+  ok(/Recommended \+ float station/.test(await page.locator(".mdverdict").textContent()), "modeller: Recommended + float wins on a busy day");
+  ok(await page.locator(".mdtable tbody tr").count() === 5, "modeller compares 5 set-ups");
+  await page.click('[data-a="mdcustom"]');
+  await page.click('[data-a="mdlever"][data-v="float|true"]');
+  await page.waitForFunction(() => !document.querySelector(".mdprog") && document.querySelectorAll(".mdtable tbody tr").length === 6 && !document.querySelector(".mdtable td.pend"), null, { timeout: 60000 });
+  ok(true, "custom set-up from the levers runs as a sixth row");
+  await page.screenshot({ path: OUT + "6-modeller.png", fullPage: true });
+  const pub = await page.content();
+  ok(!/Fraser|Surrey Memorial|Burnaby|Riley/i.test(pub), "no health-authority or internal names on the modeller page");
+
   /* ---- phone width ---- */
   const m = await browser.newPage({ viewport: { width: 390, height: 844 } });
   m.on("pageerror", e => errs.push(e.message));
-  for (const h of ["pass", "flow", "journeys", "display", "stations", "selfbook"]) {
+  for (const h of ["pass", "flow", "journeys", "display", "stations", "selfbook", "floor", "modeller"]) {
     await m.goto(url("", h)); await m.waitForTimeout(400);
     const sw = await m.evaluate(() => document.documentElement.scrollWidth);
     ok(sw <= 390, "no sideways scroll at 390px on " + h + " (" + sw + ")");
