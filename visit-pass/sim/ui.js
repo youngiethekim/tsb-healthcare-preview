@@ -217,7 +217,7 @@ function vDept() {
 function row(a, role) {
   var p = S.patients[a.patient], nx = EV.visitAppts(S, a.visit).filter(function (x) { return x.time > a.time && x.status === "scheduled"; })[0], st = a.station ? S.stations[a.station] : null;
   var wait = a.phase === "waiting" ? S.now - a.ts.waiting : a.ts.called != null && a.ts.waiting != null ? a.ts.called - a.ts.waiting : null;
-  return '<tr class="' + (U.sel === a.id ? "on" : "") + '"><td><button type="button" class="lnk" data-a="sel" data-v="' + a.id + '"><b>' + esc(p.alias) + "</b><small>" + esc(p.id) + (a.walkin ? " · walk-in" : "") + "</small></button></td><td>" + hhmm(a.time) + "</td><td>" + esc(dept(a.dept).services[a.service].name) + "</td><td>" + (a.ts.arrived != null ? hhmm(a.ts.arrived) : "–") + "</td><td>" + (wait != null ? '<span class="' + (wait >= 15 ? "w-r" : wait >= 8 ? "w-a" : "") + '">' + mins(wait) + "</span>" : "–") + "</td><td>" + status(a) + "</td><td>" + (st ? esc(st.name) : "–") + "</td><td>" + (nx ? dept(nx.dept).short + " " + hhmm(nx.time) : "–") + "</td><td>" + flags(a) + "</td><td>" + rowAction(a, role) + "</td></tr>";
+  return '<tr class="' + (U.sel === a.id ? "on" : "") + '"><td><button type="button" class="lnk" data-a="sel" data-v="' + a.id + '"><b>' + esc(p.alias) + "</b><small>" + esc(p.id) + (a.walkin ? " · walk-in" : "") + "</small></button></td><td>" + hhmm(a.time) + "</td><td>" + esc(dept(a.dept).services[a.service].name) + "</td><td>" + (a.ts.arrived != null ? hhmm(a.ts.arrived) : "–") + "</td><td class=\"nw\">" + (wait != null ? '<span class="' + (wait >= 15 ? "w-r" : wait >= 8 ? "w-a" : "") + '">' + mins(wait) + "</span>" : "–") + "</td><td>" + status(a) + "</td><td>" + (st ? esc(st.name) : "–") + "</td><td>" + (nx ? dept(nx.dept).short + " " + hhmm(nx.time) : "–") + "</td><td>" + flags(a) + "</td><td>" + rowAction(a, role) + "</td></tr>";
 }
 function primaryFor(a, role) {
   if (role === "reception") { if (a.phase === "arrived") return "verify"; if (a.phase === "expected" || a.phase === "at_facility") return "assisted_arrival"; }
@@ -227,7 +227,7 @@ function primaryFor(a, role) {
 function rowAction(a, role) {
   var k = primaryFor(a, role); if (!k) return "";
   var r = EV.can(S, k, { role: role, appt: a.id });
-  if (!r.ok) return k === "assisted_arrival" ? "" : '<span class="why sm" title="' + esc(r.why) + '">' + esc(short(EV.ACTIONS[k].label)) + " unavailable</span>";
+  if (!r.ok) return k === "assisted_arrival" ? "" : '<span class="why sm rowwhy"><b>' + esc(short(EV.ACTIONS[k].label)) + ":</b> " + esc(r.why) + "</span>";
   return b("do", esc(short(EV.ACTIONS[k].label)), { v: k + "|" + a.id, cls: k === "assisted_arrival" ? "sm" : "sm pri", tour: k });
 }
 function short(l) { return { "Verify registration and add to queue": "Verify registration", "Record assisted arrival": "Assisted arrival", "Call this patient": "Call", "Confirm readiness": "Confirm ready", "Start service": "Start", "Complete service": "Complete" }[l] || l; }
@@ -437,7 +437,8 @@ function main() {
   return mstep() + { overview: vOverview, dept: vDept, coord: vCoord, leadership: vLeader, patient: vPatient, kiosk: vKiosk, display: vDisplay, config: vConfig, events: vEvents }[U.view]();
 }
 function render() {
-  if (!S) return;
+  if (!sim) return;
+  S = sim.state();
   var si = sim.stepIndex();
   if (U.guided && U.lastStep != null && si > U.lastStep && !sim.over() && sc().steps[si] && !/^view-/.test(sc().steps[si].target)) { go(sc().steps[si]); U.lastStep = si; render(); return; }
   U.lastStep = si;
