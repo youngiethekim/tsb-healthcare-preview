@@ -20,6 +20,8 @@ var COMPS=[
   ['journeys','Patient journeys','Slot IQ Flow','list','Every visit as a line of stops, like a transit map. See who is where and spot delays early.','journeys',1],
   ['pass','Digital Visit Pass','Slot IQ Arrive','nfc','One QR code and one number for a visit with several appointments, with rules for what must come first.','pass',1],
   ['insight','Analytics','Slot IQ Insight','stats','Waits, room use and patient feedback, live.','insight',1],
+  ['floor','Play a day','Slot IQ Simulation','play','The floor in 3-D, running a whole simulated day. Watch Slot IQ run it, or run it yourself.','floor',1],
+  ['modeller','Set-up modeller','Slot IQ Insight','stats','Runs the same simulated days under each set-up and shows which works best, before changing the floor.','modeller',1],
   ['tests','Test directory','Coming soon','queue','Every test or service, with prep steps, easy to search and linked straight to booking.','',0]
 ],picks={};
 function initPicks(){COMPS.forEach(function(c){picks[c[0]]=c[6]&&(c[0]==='flow'||VP.enabled(c[0]))?1:0;});}

@@ -79,6 +79,8 @@ out of a site in any of three ways:
 | `insight` | `views/insight.js` | Slot IQ Insight | Waits, room use, survey results | — |
 | `setup` | `views/setup.js` | — | Component picker (sales and onboarding) | — |
 | `process` | `views/process.js` | — | A site's journey today next to Slot IQ, step by step, from `config.process`. Only shows when a site defines it | — |
+| `floor` | `views/floor.js` | Slot IQ Simulation | **Play a day**: the site in 3-D running one simulated day. Auto (Slot IQ runs it) or Manual (you run it with one green next-move button / Space), then you against Slot IQ on the same day | `labsim.js`, `labsites.js`, `config.labsim` |
+| `modeller` | `views/modeller.js` | Slot IQ Insight | **Set-up modeller**: runs the same 20 / 40 / 100 simulated days under each set-up and compares them on the review's measures, with pilot targets, a verdict, all three day types and a build-your-own set-up | `labsim.js`, `labsites.js`, `config.labsim` |
 
 The engine (`engine.js`) is always included. Without `pass` there is no patient
 phone; without `kiosk` the demo still checks the patient in from the demo strip.
@@ -103,6 +105,9 @@ phone; without `kiosk` the demo still checks the patient in from the demo strip.
 | `tests/cardiff.js` | Browser test of the Cardiff demo (Playwright) |
 | `cardiff/` | Cardiothoracic Outpatients demo: `index.html` and `config.cardiff.js` |
 | `tests/e2e.js` | Browser test of the whole demo (Playwright) |
+| `labsim.js` | **Set-up simulator.** A day in 15-second steps: booked patients (lateness, no-shows), walk-ins by hour, emergencies, drop-offs, breaks, outages; queue rules, on deck, layouts, float station. No DOM; runs in Node |
+| `labsites.js` | The sites and set-ups the simulator runs: a model lab and Cardiothoracic Outpatients. Every number is a written-down assumption |
+| `tests/labsim.js` | Checks the simulator against the queue design review's findings (Node, no dependencies) |
 
 ## How it fits together
 
@@ -266,6 +271,44 @@ What it must do:
 The demo uses the clinic-day simulator for patients other than the demo
 patient. In production that file is not loaded.
 
+## Set-up simulator (Play a day, Set-up modeller)
+
+`labsim.js` is a discrete-event simulation using the same method as TSB's
+queue design review: 15-second steps, and **the same simulated days for every
+set-up** (common random numbers: each booked slot, walk-in hour and visit length
+has its own seeded draw), so the difference between set-ups comes from the
+set-up, not luck. A busy day contains the normal day's walk-ins plus extras.
+
+- `runDays(site, setup, dayType, n)` averages n days: booked on time (first call
+  within 5 minutes of the appointment, over booked patients who came), walk-in
+  average and slowest 10%, emergency and drop-off waits, time in the building or
+  department, overtime, rooms busy, patients seen.
+- `day()` + `tick()` give one live day for the 3-D floor; `moves()` / `doMove()`
+  are the manual-play moves (check out, send in from deck, call, put on deck).
+- Set-up levers: one shared queue or a line per room; Algorithm 1 (strict tiers),
+  Algorithm 3 (walk-ins move up a level per 20 minutes) or a 30-minute cap; on
+  deck; check-in buffer; pull early patients forward; late grace and rebooking;
+  drop-offs skip the line; room layouts; breaks blocked in the booking grid;
+  keep the ECG room for due ECGs; float station opened when walk-ins run 30%
+  over forecast or a room goes down; desk or kiosk check-in; named or next-free
+  clinician; staggered or block booking.
+
+`labsites.js` holds two sites. **Model lab**: the review's generic-lab
+assumptions only (no health-authority figures): 4 blood rooms + ECG room,
+7:00–15:00, 12-minute lab slots, about 97 walk-ins and 256 patients a day.
+**Cardiothoracic Outpatients**: rooms and steps as the department described,
+two sessions of 5 patients every 15 minutes, visit lengths estimated. Pick one
+per site with `labsim: "lab"` or `"cop"` in the config. To model a real site,
+copy a site object and replace the numbers with logged data (visit lengths,
+walk-ins by hour, no-shows, lateness); nothing else changes.
+
+Results to expect (`node visit-pass/tests/labsim.js` checks the order holds):
+a shared queue beats a line per room; Algorithm 1 keeps booked patients on time
+but the slowest walk-ins wait over 2 hours on a busy day; Algorithm 3 alone drops
+booked on-time to about a third; the recommended set-up cuts walk-in waits, and
+adding the float station is what holds the worst day. In Cardiff, kiosk check-in
+plus on deck shortens time in the department on every day type.
+
 ## Simulated in this demo
 
 These parts look real on screen but need real work before launch:
@@ -309,6 +352,10 @@ node visit-pass/tests/engine.js
 
 ```bash
 node visit-pass/tests/scheduler.js
+```
+
+```bash
+node visit-pass/tests/labsim.js
 ```
 
 ```bash

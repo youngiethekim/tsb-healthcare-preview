@@ -16,7 +16,7 @@ const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fails++
   await page.goto(B + "#process");
   await page.waitForSelector(".prsteps");
   const nav = await page.locator(".snav button").allTextContents();
-  ok(nav.length === 9 && !nav.some(n => /Booking|Invitations|setup/i.test(n)), "staff app has only the agreed components, no booking: " + nav.join(" | "));
+  ok(nav.length === 11 && !nav.some(n => /Booking|Invitations|setup/i.test(n)), "staff app has only the agreed components, no booking: " + nav.join(" | "));
   ok(await page.locator(".prsteps > li").count() === 12 && await page.locator(".prstep.same").count() === 2, "Your process: their 11 steps plus the itinerary, 2 unchanged");
   ok((await page.locator(".prstage h4").allTextContents()).join("|") === "Before the visit|Arriving|In the clinic|Leaving", "steps grouped into four stages");
   ok(await page.locator(".prslot .pri svg").count() === 12 && await page.locator(".prtoday .pri svg").count() === 12, "every step has icons on both bubbles");
@@ -127,12 +127,22 @@ const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fails++
 
   /* tabs between the demos */
   ok(await page.locator('a.hlink[href^="../"]').count() === 1, "tab back to all components");
+  /* ---- Play a day + Set-up modeller (clinic model) ---- */
+  await page.goto(B + "#floor");
+  await page.waitForSelector("#flcv");
+  ok(await page.locator('[data-a="flpreset"]').count() === 4, "Cardiff Play a day offers the 4 clinic set-ups");
+  await page.goto(B + "#modeller");
+  await page.click('[data-a="mdn"][data-v="20"]');
+  await page.waitForFunction(() => !document.querySelector(".mdprog") && document.querySelector(".mdverdict"), null, { timeout: 60000 });
+  ok(/Slot IQ/.test(await page.locator(".mdverdict b").textContent()) && !/Today/.test(await page.locator(".mdverdict b").textContent()), "Cardiff modeller: a Slot IQ set-up beats today's process");
+  ok(/Time in department/.test(await page.locator(".mdtable thead").textContent()), "Cardiff modeller uses clinic measures");
+
   await page.goto(MAIN);
   ok(await page.locator('a.hlink[href="cardiff/"]').count() === 1, "main demo has a Cardiff COP tab");
 
   const m = await browser.newPage({ viewport: { width: 390, height: 844 } });
   m.on("pageerror", e => errs.push(e.message));
-  for (const h of ["pass", "process", "flow", "kiosk", "display"]) {
+  for (const h of ["pass", "process", "flow", "kiosk", "display", "floor", "modeller"]) {
     await m.goto(B + "#" + h); await m.waitForTimeout(300);
     const sw = await m.evaluate(() => document.documentElement.scrollWidth);
     ok(sw <= 390, "no sideways scroll at 390px on " + h + " (" + sw + ")");
