@@ -7,7 +7,11 @@
  *           check out a finished room -> send the on-deck patient in -> call the next patient -> put someone on deck.
  *           Finished rooms glow yellow; check them out before they turn red.
  *           Wait badges go amber at 8 minutes and red at 15.
- * At the end of the day you see your results next to Slot IQ's on the very same day.
+ * At the end of the day you see your results next to Slot IQ's on the very same day, with 1-3 stars.
+ *
+ * Like a sim: click anyone on the floor (a green diamond means they need you) for a small menu
+ * of moves; click a room for its moves. "Edit rooms" adds or removes rooms on the plan
+ * (views/rooms.js); the Set-up modeller then compares set-ups on the same rooms.
  */
 (function (VP) {
 var K = VP.kit, CFG = K.CFG, ic = K.ic, esc = K.esc, fmt = K.fmt;
@@ -17,14 +21,15 @@ var SITE = SITES[CFG.labsim];
 var SPEEDS = [0.5, 1, 3, 8]; // simulated minutes per second
 var AMBER = 8, RED = 15, LATE_OUT = 3;
 
-var F = { preset: defaultPreset(), dayType: "normal", seed: 1, mode: "auto", speed: 2, running: false, S: null, codes: {}, disp: {}, chairs: {}, log: [], lastReal: 0, acc: 0, end: null, stars: 0, sel: null };
+var F = { preset: defaultPreset(), dayType: "normal", seed: 1, mode: "auto", speed: 2, running: false, S: null, codes: {}, disp: {}, chairs: {}, log: [], lastReal: 0, acc: 0, end: null, stars: 0, sel: null, edit: false, menu: null, phit: [], ghosts: [] };
+function RS() { return VP.rooms ? VP.rooms.site() : SITE; }
 function defaultPreset() { return SITE.presets.filter(function (p) { return p.id === "rec" || p.id === "slotiq"; })[0] || SITE.presets[0]; }
 function setupOf() { var s = JSON.parse(JSON.stringify(F.preset.setup)); s.manual = F.mode === "manual"; return s; }
 
 /* ---------- a fresh day ---------- */
 function load() {
-  F.S = SIM.day(SITE, setupOf(), F.dayType, F.seed);
-  F.codes = {}; F.disp = {}; F.chairs = {}; F.log = []; F.end = null; F.acc = 0; F.sel = null;
+  F.S = SIM.day(RS(), setupOf(), F.dayType, F.seed);
+  F.codes = {}; F.disp = {}; F.chairs = {}; F.log = []; F.end = null; F.acc = 0; F.sel = null; F.menu = null;
   var n = {};
   F.S.pts.forEach(function (p) { // ticket numbers by test type: L-001, E-002 ...
     var t = SITE.types[p.steps[0]], pre = SITE.id === "cop" ? "C" : (p.kind === "emergency" ? "S" : t.short[0]);
@@ -43,8 +48,10 @@ function layout() {
   if (!rows[1].length) rows = [rows[0]];
   var fl = st.filter(function (s) { return s.float; })[0];
   if (fl) rows[0].push(fl);
-  var pos = {}, maxN = 0;
-  rows.forEach(function (r, ri) { maxN = Math.max(maxN, r.length); r.forEach(function (s, i) { pos[s.id] = { x: 150 + i * (RW + GAP), y: 20 + ri * ROWP, row: ri }; }); });
+  var pos = {}, maxN = 0, ghosts = [];
+  rows.forEach(function (r, ri) { r.forEach(function (s, i) { pos[s.id] = { x: 150 + i * (RW + GAP), y: 20 + ri * ROWP, row: ri }; });
+    var n = r.length; if (F.edit) { ghosts.push({ x: 150 + n * (RW + GAP), y: 20 + ri * ROWP, clinic: rows.length > 1 && ri === 1 }); n++; } maxN = Math.max(maxN, n); });
+  F.ghosts = ghosts;
   var W = Math.max(150 + maxN * (RW + GAP) + 20, 760), top = 20 + rows.length * ROWP;
   var chairs = [], cols = Math.floor((W - 300) / 30), nRows = SITE.id === "cop" ? 4 : 3;
   for (var r = 0; r < nRows; r++) for (var c = 0; c < cols; c++) chairs.push({ x: 290 + c * 30, y: top + 46 + r * 34 });
@@ -66,6 +73,7 @@ function stepTo(dtReal) {
 function note(e) {
   if (e[1] === "call") { var p = SIM.byId(F.S, e[2]), st = stOf(e[3]); F.log.unshift({ t: e[0], code: code(p), room: st.name, kind: p.kind, type: SIM.typeNow(p) }); F.log.length = Math.min(F.log.length, 6); }
   if (e[1] === "float") toastF("Walk-ins are running high: float station opened");
+  if (e[1] === "noroom") { var q = SIM.byId(F.S, e[2]); toastF(code(q) + ": no room here can do " + SITE.types[SIM.typeNow(q)].name + ", sent elsewhere"); }
 }
 function stOf(id) { for (var i = 0; i < F.S.stations.length; i++) if (F.S.stations[i].id === id) return F.S.stations[i]; return null; }
 function toastF(t) { if (K.toast) K.toast("<span>" + esc(t) + "</span>"); }
@@ -74,8 +82,9 @@ function finishDay() {
   var S = F.S; F.running = false;
   var mine = SIM.summarize([SIM.measure(S)]);
   var ref = null;
-  if (F.mode === "manual") { var s2 = setupOf(); s2.manual = false; ref = SIM.summarize([SIM.measure(SIM.run(SIM.day(SITE, s2, F.dayType, F.seed)))]); }
-  F.end = { mine: mine, ref: ref };
+  if (F.mode === "manual") { var s2 = setupOf(); s2.manual = false; ref = SIM.summarize([SIM.measure(SIM.run(SIM.day(RS(), s2, F.dayType, F.seed)))]); }
+  F.end = { mine: mine, ref: ref, stars: ref ? stars(mine, ref) : 0 };
+  F.menu = null;
   VP.render();
 }
 
@@ -105,6 +114,67 @@ function setMode(m) {
   F.mode = m; if (!F.S) return;
   F.S.manual = m === "manual"; F.S.setup.manual = F.S.manual;
   if (!F.S.manual) F.S.stations.forEach(function (st) { if (st.state === "done") SIM.finish(F.S, st); });
+}
+
+/* You against Slot IQ on the same day: 3 stars for matching it, 1 for well behind. */
+function stars(m, r) {
+  if (SITE.id === "cop") return m.timeInDept <= r.timeInDept * 1.05 + 1 ? 3 : m.timeInDept <= r.timeInDept * 1.2 + 3 ? 2 : 1;
+  var w = m.walkAvg <= r.walkAvg * 1.15 + 1.5 && m.onTime >= r.onTime - 0.05, ok = m.walkAvg <= r.walkAvg * 1.6 + 4 && m.onTime >= r.onTime - 0.15;
+  return w ? 3 : ok ? 2 : 1;
+}
+
+/* ---------- click menus (people, rooms, the "add a room" tile) ---------- */
+function moodOf(w) { return w >= RED ? "😠" : w >= AMBER ? "😐" : "🙂"; }
+function needIds() { // who is waiting for a move from you right now
+  var n = {}; if (F.mode !== "manual" || !F.S) return n;
+  SIM.moves(F.S).forEach(function (m) { if (m.p) n[m.p.id] = 1; });
+  return n;
+}
+function typeName(t) { return (SITE.types[t] || {}).name || t; }
+function menuData() {
+  var M = F.menu, S = F.S; if (!M || !S) return null;
+  var o = [], head = "", sub = "", face = "";
+  if (M.kind === "person") {
+    var p = SIM.byId(S, M.id); if (!p || p.state === "done" || p.state === "rebooked" || p.state === "noroom") return null;
+    var w = p.state === "waiting" ? Math.max(0, S.now - Math.max(p.waitFrom, SITE.open)) : 0;
+    head = code(p) + " · " + typeName(SIM.typeNow(p));
+    sub = (p.kind === "emergency" ? "Emergency walk-in" : p.kind === "walkin" || p.lateWalkin ? "Walk-in" + (p.lateWalkin ? " (came late)" : "") : "Booked " + fmt(p.appt)) + " · " +
+      (p.state === "waiting" ? (isDeck(p) ? "on deck, " : "waiting ") + Math.round(w) + " min" : p.state === "called" ? (S.now < p.startAt ? "walking to " : "in ") + stOf(p.station).name : "checking in");
+    face = p.state === "waiting" ? moodOf(w) : "🙂";
+    if (F.mode !== "manual") o.push({ label: "Run it yourself", sub: "Switch to Manual to call patients", a: "flmode", v: "manual" });
+    else {
+      SIM.movesFor(S, p).slice(0, 4).forEach(function (mv) { o.push({ label: mv.kind === "deck" ? "Put on deck for " + mv.st.name : mv.kind === "start" ? "Send into " + mv.st.name : "Call to " + mv.st.name, sub: mv.kind === "deck" ? "Goes in as soon as the room is free" : "", mv: mv }); });
+      if (!o.length && p.state === "waiting") o.push({ label: "No room for them yet", sub: p.kind === "booked" && !p.lateWalkin && !S.setup.pull && S.now < p.appt ? "Booked for " + fmt(p.appt) + ": strict times, not due yet" : "Every room that does " + typeName(SIM.typeNow(p)) + " is busy", off: true });
+    }
+  } else if (M.kind === "room") {
+    var st = stOf(M.id); if (!st) return null;
+    var caps = Object.keys(st.caps || {}).map(typeName);
+    head = st.name; sub = caps.join(", ") + (SIM.stationOpen(S, st) ? "" : " · closed now");
+    if (F.mode === "manual") SIM.moves(S).filter(function (m) { return m.st.id === st.id; }).forEach(function (mv) { o.push({ label: moveText(mv).replace(" from " + st.name, "").replace(" to " + st.name, "").replace(" into " + st.name, " in").replace(" for " + st.name, ""), mv: mv }); });
+    if (F.mode === "manual" && !o.length) o.push({ label: "Nothing to do here right now", off: true });
+    if (!st.float && VP.rooms) o.push({ label: "Remove this room", sub: "The day starts again without it", a: "rmdel", v: st.id, warn: true });
+  } else if (M.kind === "ghost") {
+    head = "Add a room"; sub = "The day starts again with it";
+    VP.rooms.kinds().forEach(function (k, i) { if (k.clinic === M.clinic) o.push({ label: "+ " + k.label, a: "rmadd", v: String(i) }); });
+  }
+  return { head: head, sub: sub, face: face, opts: o };
+}
+function menuHtml() {
+  var d = menuData(); if (!d) { F.menu = null; return ""; }
+  F.mopts = d.opts;
+  return '<div class="flmh">' + (d.face ? '<span class="flface" aria-hidden="true">' + d.face + "</span>" : "") + "<div><b>" + esc(d.head) + "</b><small>" + esc(d.sub) + '</small></div><button class="x" data-a="flmenu" data-v="" aria-label="Close">✕</button></div>' +
+    d.opts.map(function (x, i) { return '<button class="flopt' + (x.warn ? " warn" : "") + '" data-a="flopt" data-v="' + i + '"' + (x.off ? " disabled" : "") + "><b>" + esc(x.label) + "</b>" + (x.sub ? "<small>" + esc(x.sub) + "</small>" : "") + "</button>"; }).join("");
+}
+function placeMenu(el) {
+  if (!el) return; var M = F.menu, k = F.k || 1;
+  if (!M) { el.hidden = true; el.innerHTML = ""; return; }
+  var h = menuHtml(); if (!F.menu) { el.hidden = true; el.innerHTML = ""; return; }
+  if (el.innerHTML !== h) el.innerHTML = h;
+  el.hidden = false;
+  if (window.matchMedia && matchMedia("(max-width:760px)").matches) return; // docked at the bottom on phones
+  var cv = F.cv, W = cv ? cv.clientWidth : 800, H = cv ? cv.clientHeight : 500, mh = el.offsetHeight, x = Math.max(140, Math.min(W - 140, M.x * k)), y = M.y * k;
+  var top = y - mh - 14; if (top < 8) top = y + 26; top = Math.max(8, Math.min(H - mh - 8, top));
+  el.style.left = x + "px"; el.style.top = top + "px";
 }
 
 /* ---------- live numbers ---------- */
@@ -151,6 +221,9 @@ function person(x, y, o) {
   var top = by - 15;
   if (o.label) { ctx.font = "800 9.5px " + FONT; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineWidth = 3; ctx.strokeStyle = "rgba(255,255,255,.92)"; ctx.strokeText(o.label, X, top - 2); ctx.fillStyle = "#112a3a"; ctx.fillText(o.label, X, top - 2); }
   if (o.badge != null) { var c = o.badge >= RED ? ["#b42318", "#fff"] : o.badge >= AMBER ? ["#ffc83d", "#3a2a00"] : null; if (c) pill(X + 15, by - 2, Math.round(o.badge) + "m", c[0], c[1], 8); }
+  if (o.need) { var dy = top - 16 - Math.abs(Math.sin(clock * 3 + o.ph)) * 3; ctx.beginPath(); ctx.moveTo(X, dy - 8); ctx.lineTo(X + 5, dy); ctx.lineTo(X, dy + 8); ctx.lineTo(X - 5, dy); ctx.closePath(); ctx.fillStyle = "#3fd07a"; ctx.fill(); ctx.strokeStyle = "#1d7a45"; ctx.lineWidth = 1.2; ctx.stroke(); }
+  if (o.mood) { ctx.font = "12px " + FONT; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(o.mood, X - 14, by - 4); }
+  if (o.pid) F.phit.push({ id: o.pid, x: X, y: by - 4 });
   if (o.flag) { ctx.fillStyle = "#b42318"; ctx.beginPath(); ctx.arc(X - 12, by - 3, 5.5, 0, 6.3); ctx.fill(); text("!", X - 12, by - 2.5, 9, "#fff", "center", 800); }
 }
 
@@ -194,7 +267,8 @@ function draw(cv, dt) {
   ctx = cv.getContext("2d"); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); ctx.setTransform(dpr * k, 0, 0, dpr * k, 0, 0);
   OX = 20 - minX; OY = 20 - (h0 - 0);
   clock += dt;
-  var now = S.now, T = targets(), lv = live();
+  var now = S.now, T = targets(), lv = live(), need = needIds();
+  F.phit = [];
   // floor and checker
   flat(0, 0, L.W, L.H, 0, "#f7fafb");
   for (var i = 0; i * 48 < L.W; i++) for (var j = 0; j * 48 < L.H; j++) if ((i + j) % 2) flat(i * 48, j * 48, Math.min(48, L.W - i * 48), Math.min(48, L.H - j * 48), 0, "#edf3f6");
@@ -213,7 +287,7 @@ function draw(cv, dt) {
     if (closed) { stroke = "#d92d20"; lw = 2.5; fill = "#fbd3cf"; }
     else if (st.state === "done") { var late = now - st.until > LATE_OUT; stroke = late ? "#d92d20" : "#ffc83d"; lw = 2.5 + Math.abs(Math.sin(clock * 4)) * 2; fill = late ? "#fde8e6" : "#fff4d1"; }
     else if (F.mode === "manual" && st.state === "free" && moveFor(st.id)) { stroke = "#0f5f74"; ctx.setLineDash([6, 4]); ctx.lineDashOffset = -clock * 14; }
-    if (F.sel === st.id) { stroke = "#0a2740"; lw = 3.5; }
+    if (F.sel === st.id || (F.menu && F.menu.kind === "room" && F.menu.id === st.id)) { stroke = "#0a2740"; lw = 3.5; }
     flat(q.x, q.y, RW, RD, 0, fill, stroke, lw); ctx.setLineDash([]);
     flat(q.x, q.y + RD - 7, RW, 7, 0, col);
     // back-wall board
@@ -234,6 +308,12 @@ function draw(cv, dt) {
     if (S.setup.onDeck && !closed) text(st.deck ? "On deck: " + code(st.deck) : "On deck: empty", 6, 43.5, 7.5, "#4b6373", "left", 700);
     ctx.restore();
     hit.push({ st: st.id, poly: [iso(q.x, q.y, 0), iso(q.x + RW, q.y, 0), iso(q.x + RW, q.y + RD, 0), iso(q.x, q.y + RD, 0)] });
+  });
+  // ghost tiles: "+ Add room" while editing
+  F.ghosts.forEach(function (g) {
+    ctx.setLineDash([7, 5]); flat(g.x, g.y, RW, RD, 0, "rgba(63,208,122,.10)", "#2fbf71", 2); ctx.setLineDash([]);
+    var c = iso(g.x + RW / 2, g.y + RD / 2, 0); pill(c[0], c[1], "+ Add room", "#2fbf71", "#ffffff", 12);
+    hit.push({ ghost: g, poly: [iso(g.x, g.y, 0), iso(g.x + RW, g.y, 0), iso(g.x + RW, g.y + RD, 0), iso(g.x, g.y + RD, 0)] });
   });
   F.hit = hit; F.k = k;
   // furniture and people, depth-sorted
@@ -258,10 +338,11 @@ function draw(cv, dt) {
     if (!d) { d = F.disp[id] = { x: L.door.x, y: L.door.y }; }
     var dx = t.x - d.x, dy = t.y - d.y, dist = Math.sqrt(dx * dx + dy * dy), sp = Math.min(1, dt * 5);
     d.x += dx * sp; d.y += dy * sp;
-    var moving = dist > 3, wait = t.wait || t.deck ? now - (p.waitFrom || now) : null;
+    var moving = dist > 3, wait = t.wait || t.deck ? Math.max(0, now - Math.max(p.waitFrom || now, SITE.open)) : null;
     var tcol = (SITE.types[SIM.typeNow(p)] || SITE.types[p.steps[p.steps.length - 1]] || {}).color || "#178099";
     var ring = t.inRoom && t.st && t.st.state === "done" ? (now - t.st.until > LATE_OUT ? "#d92d20" : "#ffc83d") : t.deck ? "#0f5f74" : null;
-    add(d.x + d.y + 0.5, function () { person(d.x, d.y, { shirt: p.kind === "emergency" ? "#b42318" : tcol, skin: TONES[hashOf(id) % TONES.length], ph: hashOf(id) % 7, walk: moving, sit: t.sit && !moving, z: t.sit && !moving ? t.z : 0, label: code(p), badge: !moving && wait != null ? wait : null, ring: ring, flag: p.kind === "emergency" && (t.wait || t.deck) }); });
+    var sel = F.menu && F.menu.kind === "person" && F.menu.id === id;
+    add(d.x + d.y + 0.5, function () { person(d.x, d.y, { pid: t.out ? null : id, shirt: p.kind === "emergency" ? "#b42318" : tcol, skin: TONES[hashOf(id) % TONES.length], ph: hashOf(id) % 7, walk: moving, sit: t.sit && !moving, z: t.sit && !moving ? t.z : 0, label: code(p), badge: !moving && wait != null ? wait : null, mood: !moving && wait != null && wait >= AMBER ? moodOf(wait) : null, need: need[id] && !moving, ring: sel ? "#0a2740" : ring, flag: p.kind === "emergency" && (t.wait || t.deck) }); });
   });
   Object.keys(F.disp).forEach(function (id) { if (!seen[id]) delete F.disp[id]; });
   items.sort(function (a, b) { return a[0] - b[0]; }).forEach(function (e) { e[1](); });
@@ -283,7 +364,8 @@ function draw(cv, dt) {
 /* ---------- side panel, refreshed a few times a second without re-rendering the page ---------- */
 function panel() {
   var S = F.S, lv = live(), mv = F.mode === "manual" ? topMove() : null, h = "";
-  h += '<div class="flclock"><b>' + fmt(Math.max(S.now, 0)) + "</b><span>" + esc(((SITE.days && SITE.days[F.dayType]) || SIM.DAYS[F.dayType]).label) + " · " + esc(F.preset.name) + "</span></div>";
+  h += '<div class="flclock"><b>' + fmt(Math.max(S.now, 0)) + "</b><span>" + esc(((SITE.days && SITE.days[F.dayType]) || SIM.DAYS[F.dayType]).label) + " · " + esc(F.preset.name) + " · " + S.stations.filter(function (x) { return !x.float; }).length + " rooms</span></div>";
+  if (S.noRoom) h += '<p class="flwarn">' + S.noRoom + " sent elsewhere: no room here can do their test.</p>";
   if (F.mode === "manual") {
     h += '<button class="btn flnext" data-a="flmove" ' + (mv ? "" : "disabled") + ">" + ic("check") + "<span>" + esc(moveText(mv)) + "</span><kbd>Space</kbd></button>";
     if (lv.stale) h += '<p class="flwarn">' + lv.stale + " finished room" + (lv.stale > 1 ? "s are" : " is") + " waiting to be checked out.</p>";
@@ -300,9 +382,11 @@ function endCard() {
   var E = F.end; if (!E) return "";
   var M = VP.modeller ? VP.modeller.measures : null, ms = SITE.measures.filter(function (m) { return m !== "busy"; }).slice(0, 5);
   function f(m, v) { if (!M) return Math.round(v); var d = M[m]; if (d.pct) return Math.round(v * 100) + "%"; if (d.num) return Math.round(v); return Math.round(v) + " min"; }
-  return '<div class="flend card"><h3>' + (F.mode === "manual" ? "Day over: you against Slot IQ" : "Day over") + "</h3><table><thead><tr><th></th><th>" + (F.mode === "manual" ? "You" : esc(F.preset.name)) + "</th>" + (E.ref ? "<th>Slot IQ, same day</th>" : "") + "</tr></thead><tbody>" +
+  var sv = E.stars ? '<div class="flstars" aria-label="' + E.stars + ' of 3 stars">' + "★★★".slice(0, E.stars) + "<i>" + "★★★".slice(E.stars) + "</i></div><p class=\"sub\">" + (E.stars === 3 ? "You ran it as well as Slot IQ." : E.stars === 2 ? "Close. Slot IQ kept waits a little shorter." : "Slot IQ kept waits much shorter on this day.") + "</p>" : "";
+  if (E.mine.noRoom) sv += '<p class="flwarn">' + Math.round(E.mine.noRoom) + " patients were sent elsewhere: no room could do their test.</p>";
+  return '<div class="flend card"><h3>' + (F.mode === "manual" ? "Day over: you against Slot IQ" : "Day over") + "</h3>" + sv + "<table><thead><tr><th></th><th>" + (F.mode === "manual" ? "You" : esc(F.preset.name)) + "</th>" + (E.ref ? "<th>Slot IQ, same day</th>" : "") + "</tr></thead><tbody>" +
     ms.map(function (m) { return "<tr><th>" + (M ? esc(M[m].name) : m) + "</th><td>" + f(m, E.mine[m]) + "</td>" + (E.ref ? "<td>" + f(m, E.ref[m]) + "</td>" : "") + "</tr>"; }).join("") +
-    '</tbody></table><div class="flacts">' + K.btn("flnew", "Play another day", "primary") + K.btn("flsame", "Replay this day") + (VP.enabled("modeller") ? K.btn("go", "Compare set-ups over 40 days", "", "modeller") : "") + "</div></div>";
+    '</tbody></table><div class="flacts">' + K.btn("flnew", "Play another day", "primary") + K.btn("flsame", "Replay this day") + K.btn("fledit", "Edit rooms") + (VP.enabled("modeller") ? K.btn("go", "Compare set-ups over 40 days", "", "modeller") : "") + "</div></div>";
 }
 
 function render() {
@@ -313,11 +397,13 @@ function render() {
     '<div class="mseg" role="group" aria-label="Day">' + ["normal", "busy", "worst"].map(function (d) { return '<button aria-pressed="' + (F.dayType === d) + '" data-a="flday" data-v="' + d + '">' + esc(D(d)) + "</button>"; }).join("") + "</div>" +
     '<div class="mseg" role="group" aria-label="Who runs the floor"><button aria-pressed="' + (F.mode === "auto") + '" data-a="flmode" data-v="auto">Auto</button><button aria-pressed="' + (F.mode === "manual") + '" data-a="flmode" data-v="manual">Manual</button></div>' +
     '<div class="mseg" role="group" aria-label="Speed">' + SPEEDS.map(function (s, i) { return '<button aria-pressed="' + (F.speed === i) + '" data-a="flspeed" data-v="' + i + '">' + (s < 1 ? "½" : s) + "×</button>"; }).join("") + "</div>" +
-    '<span class="flgap"></span>' + K.btn("flrun", F.running ? ic("pause") + "Pause" : ic("play") + (F.end ? "New day" : F.S.now > SITE.open - 10 ? "Resume" : "Start"), F.running ? "" : "primary") + K.btn("flsame", "Restart") + "</div>";
+    K.btn("fledit", (F.edit ? "Done editing rooms" : "Edit rooms"), F.edit ? "on" : "") + '<span class="flgap"></span>' + K.btn("flrun", F.running ? ic("pause") + "Pause" : ic("play") + (F.end ? "New day" : F.S.now > SITE.open - 10 ? "Resume" : "Start"), F.running ? "" : "primary") + K.btn("flsame", "Restart") + "</div>";
   h += '<p class="sub flwhat">' + esc(F.preset.what) + "</p>";
-  h += '<div class="flgrid"><div class="flcanvas"><canvas id="flcv" aria-label="Live floor of ' + esc(SITE.name) + '"></canvas>' + endCard() + '</div><aside class="flside"><div id="flpanel"></div>' +
-    (F.mode === "manual" ? '<details class="card flhow" open><summary>How to play</summary><ol><li>Press the green button (or Space). Only one move is lit at a time: the most urgent.</li><li>Order: check out a finished room, send the on-deck patient in, call the next patient, put someone on deck.</li><li>A yellow ring means a visit is done: check them out before it turns red.</li><li>Keep waits short: badges go amber at ' + AMBER + " minutes and red at " + RED + ".</li><li>Tap a room to make its move.</li></ol></details>"
-      : '<div class="card flhow"><p class="sub">Slot IQ is running the floor with this set-up. Switch to <b>Manual</b> to run it yourself, then compare with Slot IQ on the same day.</p></div>') +
+  if (F.edit) h += '<p class="fledithint">Editing rooms: click <b>+ Add room</b> on the floor, or click a room to remove it. The day starts again on the new plan, and the Set-up modeller uses it too.</p>';
+  h += '<div class="flgrid"><div class="flcanvas"><canvas id="flcv" aria-label="Live floor of ' + esc(SITE.name) + '"></canvas><div class="flmenu" id="flmenu" role="dialog" aria-label="Moves" hidden></div>' + endCard() + '</div><aside class="flside"><div id="flpanel"></div>' +
+    (F.edit && VP.rooms ? VP.rooms.card({ layout: F.preset.setup.layout, floor: true }) : "") +
+    (F.mode === "manual" ? '<details class="card flhow" open><summary>How to play</summary><ol><li>Click anyone with a <b>green diamond</b>: they need you. Pick a move from their menu.</li><li>Click a room for its moves: check out a finished visit, send the on-deck patient in, call the next patient.</li><li>A yellow ring means a visit is done: check them out before it turns red.</li><li>Faces show how people feel: 😐 at ' + AMBER + " minutes, 😠 at " + RED + ".</li><li>In a hurry? The green button (or Space) makes the most urgent move.</li></ol></details>"
+      : '<div class="card flhow"><p class="sub">Slot IQ is running the floor with this set-up. Click anyone to see where they are. Switch to <b>Manual</b> to run it yourself, then compare with Slot IQ on the same day.</p></div>') +
     '<div class="fllegend"><span><i style="background:#ffc83d"></i>Visit done</span><span><i style="background:#d92d20"></i>Late check-out / closed</span><span><i style="background:#0f5f74"></i>On deck</span></div></aside></div>';
   return h;
 }
@@ -330,7 +416,7 @@ function loop(t) {
   var dt = lastT ? Math.min(0.1, (t - lastT) / 1000) : 0; lastT = t;
   stepTo(dt);
   draw(cv, dt);
-  if (!loop.n || t - loop.n > 250) { loop.n = t; var p = document.getElementById("flpanel"); if (p) { var h = panel(); if (h !== lastPanel || !p.innerHTML) { p.innerHTML = h; lastPanel = h; } } }
+  if (!loop.n || t - loop.n > 250) { loop.n = t; var p = document.getElementById("flpanel"); if (p) { var h = panel(); if (h !== lastPanel || !p.innerHTML) { p.innerHTML = h; lastPanel = h; } } placeMenu(document.getElementById("flmenu")); }
   if (F.end && !document.querySelector(".flend")) VP.render();
 }
 function after(el) {
@@ -342,10 +428,20 @@ function after(el) {
   if (F.cv && F.cv !== cv) { cv.replaceWith(F.cv); return; }
   F.cv = cv;
   cv.addEventListener("click", function (e) {
-    if (F.mode !== "manual") return;
-    var r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1, k = F.k || 1, x = (e.clientX - r.left) / k, y = (e.clientY - r.top) / k;
-    (F.hit || []).forEach(function (hh) { if (inPoly(x, y, hh.poly)) { var mv = moveFor(hh.st); F.sel = hh.st; if (mv) play(mv); } });
+    var r = cv.getBoundingClientRect(), k = F.k || 1, x = (e.clientX - r.left) / k, y = (e.clientY - r.top) / k;
+    clickAt(x, y);
+    placeMenu(document.getElementById("flmenu"));
   });
+}
+/* x, y in floor units. People first (they stand in front of rooms), then rooms, then "+ Add room". */
+function clickAt(x, y) {
+  var best = null, bd = 16;
+  F.phit.forEach(function (h) { var d = Math.sqrt((h.x - x) * (h.x - x) + (h.y - y) * (h.y - y)); if (d < bd) { bd = d; best = h; } });
+  if (best) { F.menu = { kind: "person", id: best.id, x: best.x, y: best.y - 12 }; return true; }
+  var hh = (F.hit || []).filter(function (h) { return inPoly(x, y, h.poly); })[0];
+  if (hh && hh.ghost) { F.menu = { kind: "ghost", clinic: hh.ghost.clinic, x: x, y: y }; return true; }
+  if (hh) { F.sel = hh.st; F.menu = { kind: "room", id: hh.st, x: x, y: y }; return true; }
+  F.menu = null; return false;
 }
 function inPoly(x, y, P) { var c = false; for (var i = 0, j = P.length - 1; i < P.length; j = i++) { if (((P[i][1] > y) !== (P[j][1] > y)) && (x < (P[j][0] - P[i][0]) * (y - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0])) c = !c; } return c; }
 
@@ -353,7 +449,7 @@ VP.component({
   id: "floor", order: 11, staff: true, name: "Play a day", product: "Slot IQ Simulation", icon: "play", title: "Play a day on the floor",
   blurb: "Watch a whole day run on " + SITE.name + ", or run it yourself. Same simulation as the Set-up modeller, one day at a time.",
   render: render, after: after,
-  onKey: function (e) { if (e.code === "Space" && F.mode === "manual" && !/INPUT|SELECT|TEXTAREA/.test((e.target || {}).tagName || "")) { e.preventDefault(); play(topMove()); return true; } return false; },
+  onKey: function (e) { if (e.key === "Escape" && F.menu) { F.menu = null; return true; } if (e.code === "Space" && F.mode === "manual" && !/INPUT|SELECT|TEXTAREA/.test((e.target || {}).tagName || "")) { e.preventDefault(); play(topMove()); return true; } return false; },
   actions: {
     flrun: function () { if (F.end) { F.seed++; load(); } F.running = !F.running; },
     flsame: function () { F.running = false; load(); },
@@ -362,12 +458,20 @@ VP.component({
     flmode: function (v) { setMode(v); },
     flspeed: function (v) { F.speed = +v; },
     flmove: function () { play(topMove()); },
+    flmenu: function () { F.menu = null; },
+    flopt: function (v) {
+      var o = (F.mopts || [])[+v]; if (!o || o.off) return;
+      if (o.mv) { play(o.mv); var d = menuData(); if (!d || !d.opts.some(function (x) { return !x.off && x.mv; })) F.menu = null; return; }
+      F.menu = null; if (o.a && VP.act[o.a]) VP.act[o.a](o.v);
+    },
+    fledit: function () { F.edit = !F.edit; F.menu = null; if (F.edit) F.running = false; layout(); },
     flpreset: function (v) { var p = SITE.presets.filter(function (x) { return x.id === v; })[0]; if (p) { F.preset = p; F.running = false; load(); } }
   }
 });
+if (VP.rooms) VP.rooms.onChange(function () { F.running = false; F.end = null; load(); });
 VP.floor = {
   load: function (preset, dayType) { if (preset) F.preset = preset.setup ? preset : F.preset; if (dayType) F.dayType = dayType; F.running = false; load(); },
   sub: function () { return F.S ? (F.running ? (F.mode === "manual" ? "Manual" : "Auto") + " · running" : F.mode === "manual" ? "Manual" : "Auto") : ""; },
-  state: function () { return F; }, play: play, topMove: topMove, live: live
+  state: function () { return F; }, play: play, topMove: topMove, live: live, clickAt: clickAt, menuData: menuData
 };
 })(window.VP);

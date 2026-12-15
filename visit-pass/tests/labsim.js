@@ -47,5 +47,17 @@ while (!SIM.over(S) && guard++ < 6000) { SIM.tick(S); let m; let k = 0; while ((
 const ms = SIM.summarize([SIM.measure(S)]);
 ok(SIM.over(S) && ms.patients > 200, "playing every move by hand finishes the day (" + Math.round(ms.patients) + " patients seen)");
 
+/* ---- changing the rooms (views/rooms.js) ---- */
+const LB = SITES.lab, rec = LB.presets[3].setup;
+const plus = SIM.withRooms(LB, LB.stations.concat([{ id: "x1", name: "Room 5", main: "lab", like: "r1" }]));
+const minus = SIM.withRooms(LB, LB.stations.filter(s => s.id !== "r2"));
+const base = SIM.runDays(LB, rec, "busy", 10), more = SIM.runDays(plus, rec, "busy", 10), less = SIM.runDays(minus, rec, "busy", 10);
+ok(more.walkAvg < base.walkAvg && less.walkAvg > base.walkAvg, "an extra room shortens walk-in waits, one fewer lengthens them (" + mn(more.walkAvg) + " < " + mn(base.walkAvg) + " < " + mn(less.walkAvg) + ")");
+ok(Math.abs(more.patients - base.patients) < 1 && SIM.day(minus, rec, "busy", 1).G.P.filter(p => p.kind === "booked").length === SIM.day(LB, rec, "busy", 1).G.P.filter(p => p.kind === "booked").length, "bookings stay with the original diary when rooms change");
+const noEcg = SIM.withRooms(LB, LB.stations.filter(s => s.id !== "r5"));
+const D0 = SIM.run(SIM.day(noEcg, LB.presets[1].setup, "normal", 2));
+ok(SIM.over(D0) && D0.noRoom > 0, "with no ECG room the day still ends; " + D0.noRoom + " ECG patients sent elsewhere");
+ok(SIM.gaps(noEcg, "bytype").join() === "ecg" && SIM.gaps(LB, "bytype").length === 0, "the room editor can tell which tests no room can do");
+
 console.log(fails ? fails + " FAILED" : "all passed");
 process.exit(fails ? 1 : 0);

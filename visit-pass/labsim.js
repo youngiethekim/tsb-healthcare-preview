@@ -35,12 +35,14 @@
     var D = dayDef(site, dayType), r = rng(seed * 7919 + 17), P = [], id = 0;
     var types = site.types;
     // Booked: one slot template per station main type. Each slot carries its own random draws.
-    site.stations.forEach(function (st, si) {
+    var diary = site.diary || site.stations, here = {}, sameMain = {};
+    site.stations.forEach(function (st) { here[st.id] = 1; if (!st.float) (sameMain[st.book || st.main] = sameMain[st.book || st.main] || []).push(st.id); });
+    diary.forEach(function (st, si) {
       var plan = site.booking && site.booking[st.book || st.main]; if (!plan) return;
       for (var t = site.open; t + (plan.slot || 12) <= site.close; t += plan.slot) {
         var rs = rng(seed * 104729 + si * 7907 + t * 31), type = pick(rs, plan.mix);
         var p = {
-          id: "b" + (id++), kind: "booked", appt: t, station: st.id, steps: stepsFor(site, type, rs),
+          id: "b" + (id++), kind: "booked", appt: t, station: here[st.id] ? st.id : roomFor(sameMain[st.book || st.main], t), steps: stepsFor(site, type, rs),
           noShow: rs() < site.noShow, lateDraw: normal(rs) * site.late.sd + site.late.mean,
           durs: null, rs: rs()
         };
@@ -89,6 +91,8 @@
     (D.lateStart || []).forEach(function (id) { outages.push([id, site.open - 60, site.open + (D.lateBy || 30)]); });
     return { P: P, breaks: breaks, outages: outages, D: D };
   }
+  // a booked room that was removed: hand its slots to the other rooms of the same kind, in turn
+  function roomFor(list, t) { return list && list.length ? list[Math.floor(t / 12) % list.length] : null; }
   function pick(r, mix) { var x = r(), a = 0, k; for (k in mix) { a += mix[k]; if (x < a) return k; } return k; }
   function stepsFor(site, type, r) { // a visit can be several steps (clinics); a lab visit is one
     var v = site.visits && site.visits[type];
@@ -111,8 +115,9 @@
       }).filter(function (p) { return !(p.kind === "booked" && p.noShow); }).sort(function (a, b) { return a.arrive - b.arrive; });
     var stations = site.stations.map(function (s) { return { id: s.id, name: s.name, main: s.main, clinic: !!s.clinic, caps: caps[s.id], float: false, state: "free", pid: null, until: 0, deck: null, busy: 0, line: [], hold: false }; });
     if (setup.float) stations.push({ id: "float", name: site.floatName || "Float station", main: "float", caps: allTypes(site), float: true, open: false, state: "closed", pid: null, until: 0, deck: null, busy: 0, line: [] });
+    var has = {}; stations.forEach(function (s) { has[s.id] = 1; });
     var S = {
-      site: site, setup: setup, dayType: dayType, seed: seed, now: Math.min(site.open - 30, pts.length ? pts[0].arrive : site.open), pts: pts, stations: stations, next: 0,
+      has: has, noRoom: 0, site: site, setup: setup, dayType: dayType, seed: seed, now: Math.min(site.open - 30, pts.length ? pts[0].arrive : site.open), pts: pts, stations: stations, next: 0,
       desk: { queue: [], busyUntil: 0 }, queue: [], done: [], rebooked: 0, events: [], floatAt: null, walkSeen: 0, G: G, step: step, manual: !!setup.manual
     };
     return S;
@@ -121,7 +126,7 @@
   function allTypes(site) { var o = {}; Object.keys(site.types).forEach(function (k) { o[k] = 1; }); return o; }
   function layoutOf(site, name) {
     var L = (site.layouts && site.layouts[name]) || {}, out = {};
-    site.stations.forEach(function (s) { var c = {}; (L[s.id] || [s.main]).forEach(function (t) { c[t] = 1; }); out[s.id] = c; });
+    site.stations.forEach(function (s) { var c = {}; (s.caps || L[s.id] || (s.like && L[s.like]) || [s.main]).forEach(function (t) { c[t] = 1; }); out[s.id] = c; });
     return out;
   }
 
@@ -139,7 +144,7 @@
   function canServe(S, st, p) {
     if (!st.caps[typeNow(p)]) return false;
     // "Named consultant": the review step can only happen in that clinician's room.
-    if (S.setup.named && p.clinician && st.clinic) return st.id === p.clinician;
+    if (S.setup.named && p.clinician && st.clinic && S.has[p.clinician]) return st.id === p.clinician;
     return true;
   }
   function due(S, p) { // may this patient be called now?
@@ -170,6 +175,7 @@
     return b;
   }
   function join(S, p) { // the patient joins the queue for their next step
+    if (!S.stations.some(function (st) { return !st.float && st.caps[typeNow(p)]; })) { p.state = "noroom"; p.doneAt = S.now; S.noRoom++; S.events.push([S.now, "noroom", p.id]); return; }
     p.state = "waiting"; p.waitFrom = S.now;
     if (p.k === 0) {
       if (p.kind === "emergency") { p.tier = 0; p.ref = p.arrive; }
@@ -290,8 +296,31 @@
     return false;
   }
 
+  /* What the player can do for one waiting patient: call them to a free room, or put them on deck. */
+  function movesFor(S, p) {
+    var m = [];
+    if (!p || p.state !== "waiting") return m;
+    S.stations.forEach(function (st) {
+      if (!stationOpen(S, st) || !canServe(S, st, p) || !due(S, p)) return;
+      if (st.state === "free" && (!st.deck || st.deck === p)) m.push({ kind: st.deck === p ? "start" : "call", st: st, p: p });
+      else if (S.setup.onDeck && st.state === "in" && !st.deck && !p.deckAt) m.push({ kind: "deck", st: st, p: p });
+    });
+    return m;
+  }
+  /* Tests that no room can do (used by the room editor). */
+  function gaps(site, layout) {
+    var caps = layoutOf(site, layout), out = [];
+    Object.keys(site.types).forEach(function (t) { if (!site.stations.some(function (s) { return caps[s.id][t]; })) out.push(t); });
+    return out;
+  }
+  /* The same site with a different set of rooms. Bookings stay with the original diary. */
+  function withRooms(site, rooms) {
+    var o = {}; Object.keys(site).forEach(function (k) { o[k] = site[k]; });
+    o.diary = site.diary || site.stations; o.stations = rooms; return o;
+  }
+
   function over(S) { // the day is over when everyone who came has been seen, after closing
-    return S.now >= S.site.close && S.next >= S.pts.length && S.pts.every(function (p) { return p.state === "done" || p.state === "rebooked"; }) && S.stations.every(function (s) { return s.state !== "in" && s.state !== "done"; });
+    return S.now >= S.site.close && S.next >= S.pts.length && S.pts.every(function (p) { return p.state === "done" || p.state === "rebooked" || p.state === "noroom"; }) && S.stations.every(function (s) { return s.state !== "in" && s.state !== "done"; });
   }
   function run(S) { var guard = 0; while (!over(S) && guard++ < 6000) tick(S); return S; }
 
@@ -317,7 +346,7 @@
     var inBuilding = b.map(function (p) { return p.doneAt - p.arrive; });
     var reviewLate = null;
     return {
-      patients: all.length, booked: bShow.length, onTime: onTime, rebooked: S.rebooked,
+      patients: all.length, booked: bShow.length, onTime: onTime, rebooked: S.rebooked, noRoom: S.noRoom,
       walk: w, emerg: e, drop: d, inBuilding: inBuilding,
       timeInDept: all.map(function (p) { return p.doneAt - p.arrive; }), waitsAll: [].concat.apply([], all.map(function (p) { return p.waits; })),
       overtime: Math.max(0, lastEnd - site.close), busyShare: busy / (open * staffed), floatAt: S.floatAt,
@@ -339,7 +368,7 @@
       inBuilding: mean(cat("inBuilding")), timeInDept: mean(tid), timeInDeptP90: pct(tid, 0.9), waitAvg: mean(cat("waitsAll")),
       deskWait: mean(cat("deskWait")),
       overtime: mean(list.map(function (m) { return m.overtime; })), busy: mean(list.map(function (m) { return m.busyShare; })),
-      patients: mean(list.map(function (m) { return m.patients; })), rebooked: mean(list.map(function (m) { return m.rebooked; })),
+      patients: mean(list.map(function (m) { return m.patients; })), noRoom: mean(list.map(function (m) { return m.noRoom || 0; })), rebooked: mean(list.map(function (m) { return m.rebooked; })),
       floatDays: list.filter(function (m) { return m.floatAt != null; }).length
     };
   }
@@ -349,7 +378,7 @@
     return summarize(out);
   }
 
-  var api = { DAYS: DAYS, day: day, tick: tick, run: run, over: over, measure: measure, summarize: summarize, runDays: runDays, moves: moves, doMove: doMove, finish: finish, stationOpen: stationOpen, byId: byId, prio: prio, typeNow: typeNow, mean: mean, pct: pct };
+  var api = { DAYS: DAYS, day: day, tick: tick, run: run, over: over, measure: measure, summarize: summarize, runDays: runDays, moves: moves, movesFor: movesFor, doMove: doMove, gaps: gaps, withRooms: withRooms, canServe: canServe, finish: finish, stationOpen: stationOpen, byId: byId, prio: prio, typeNow: typeNow, mean: mean, pct: pct };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.SlotIQLabSim = api;
 })(this);

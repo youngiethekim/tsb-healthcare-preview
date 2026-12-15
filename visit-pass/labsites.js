@@ -40,6 +40,9 @@
     breakMinutes: 30, breakStart: 600, breakStagger: 4, // one 30-min break per room from 10:00
     callDelay: 1, deckDelay: 0.2,                      // minutes lost calling someone in
     floatName: "Float station",
+    roomNames: { lab: "Room", ecg: "ECG room" },             // what a new room is called
+    roomKinds: { lab: "Blood-draw room", ecg: "ECG room" },  // what the "add" buttons say
+    maxRooms: 10,
     layoutNames: { specialized: "Specialized (one test per room)", bytype: "By test type (ECG room does ECG only)", overlapping: "Overlapping (main test + backups)", flexible: "Fully flexible" },
     measures: ["onTime", "walkAvg", "walkP90", "emergAvg", "dropAvg", "inBuilding", "overtime", "busy", "patients"]
   };
@@ -88,6 +91,9 @@
     walkins: [], walkinMix: {}, emergencyShare: 0, noShow: 0.08,
     late: { mean: 3, sd: 8 },
     breakMinutes: 0, deskMinutes: 2,
+    roomNames: { obs: "Observations", ecg: "ECG room", echo: "Echo room", imaging: "Imaging suite", review: "Consulting room" },
+    roomKinds: { obs: "Observations room", ecg: "ECG room", echo: "Echo room", imaging: "Imaging suite", review: "Consulting room" },
+    maxRooms: 22,
     callDelay: 1, deckDelay: 0.2,
     measures: ["timeInDept", "timeInDeptP90", "waitAvg", "deskWait", "overtime", "busy", "patients"],
     // Clinic day types (there are no walk-ins to surge).

@@ -79,7 +79,7 @@ out of a site in any of three ways:
 | `insight` | `views/insight.js` | Slot IQ Insight | Waits, room use, survey results | — |
 | `setup` | `views/setup.js` | — | Component picker (sales and onboarding) | — |
 | `process` | `views/process.js` | — | A site's journey today next to Slot IQ, step by step, from `config.process`. Only shows when a site defines it | — |
-| `floor` | `views/floor.js` | Slot IQ Simulation | **Play a day**: the site in 3-D running one simulated day. Auto (Slot IQ runs it) or Manual (you run it with one green next-move button / Space), then you against Slot IQ on the same day | `labsim.js`, `labsites.js`, `config.labsim` |
+| `floor` | `views/floor.js` | Slot IQ Simulation | **Play a day**: the site in 3-D running one simulated day. Auto (Slot IQ runs it) or Manual: play it like a sim (click anyone with a green diamond, or a room, and pick a move; faces show waits; one green next-move button / Space for the most urgent move), then you against Slot IQ on the same day with 1–3 stars. **Edit rooms** adds or removes rooms on the plan | `labsim.js`, `labsites.js`, `config.labsim` |
 | `modeller` | `views/modeller.js` | Slot IQ Insight | **Set-up modeller**: runs the same 20 / 40 / 100 simulated days under each set-up and compares them on the review's measures, with pilot targets, a verdict, all three day types and a build-your-own set-up | `labsim.js`, `labsites.js`, `config.labsim` |
 
 The engine (`engine.js`) is always included. Without `pass` there is no patient
@@ -106,6 +106,7 @@ phone; without `kiosk` the demo still checks the patient in from the demo strip.
 | `cardiff/` | Cardiothoracic Outpatients demo: `index.html` and `config.cardiff.js` |
 | `tests/e2e.js` | Browser test of the whole demo (Playwright) |
 | `labsim.js` | **Set-up simulator.** A day in 15-second steps: booked patients (lateness, no-shows), walk-ins by hour, emergencies, drop-offs, breaks, outages; queue rules, on deck, layouts, float station. No DOM; runs in Node |
+| `views/rooms.js` | The room plan shared by Play a day and the Set-up modeller: add or remove rooms (`VP.rooms`). Not a component of its own |
 | `labsites.js` | The sites and set-ups the simulator runs: a model lab and Cardiothoracic Outpatients. Every number is a written-down assumption |
 | `tests/labsim.js` | Checks the simulator against the queue design review's findings (Node, no dependencies) |
 
@@ -292,6 +293,28 @@ set-up, not luck. A busy day contains the normal day's walk-ins plus extras.
   keep the ECG room for due ECGs; float station opened when walk-ins run 30%
   over forecast or a room goes down; desk or kiosk check-in; named or next-free
   clinician; staggered or block booking.
+
+### Playing it like a sim, and changing the rooms
+
+In **Play a day**, choose a set-up and a day type, then **Manual**:
+
+- A green diamond bobs over anyone who needs a move. Click them for a small menu
+  (*Call to Room 3*, *Put on deck for Room 1* ...). Click a room for its moves
+  (*Check out*, *Send in*, *Call next*). Faces show how people feel (😐 at 8 min, 😠 at 15).
+- The day ends with your results next to Slot IQ's on the same day, and 1–3 stars.
+
+**Edit rooms** (on the floor, or the Rooms card in the Set-up modeller) adds a room
+of any kind the site has (blood-draw or ECG room; observations, ECG, echo, imaging
+or consulting room in Cardiff) or removes one. Both screens use the same plan
+(`views/rooms.js`, `labsim.withRooms(site, rooms)`):
+
+- Bookings stay with the site's original diary, so an extra room adds capacity
+  for the same patients; a removed room's appointments move to the other rooms
+  of that kind.
+- If no room can do a test any more, those patients are counted as *sent
+  elsewhere* (`noRoom`) instead of waiting forever, and the editor warns.
+- With the rooms changed, the modeller adds a reference row: the recommended
+  set-up on the original rooms.
 
 `labsites.js` holds two sites. **Model lab**: the review's generic-lab
 assumptions only (no health-authority figures): 4 blood rooms + ECG room,
