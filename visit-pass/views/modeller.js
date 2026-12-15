@@ -48,12 +48,18 @@ var LEVERS = SITE.id === "cop" ? [
 var st = { day: "busy", n: 40, include: {}, custom: null, results: {}, running: false, progress: 0, matrix: false };
 SITE.presets.forEach(function (p) { st.include[p.id] = true; });
 
+/* Every row runs on the room plan from views/rooms.js. When it differs from the original,
+   a reference row runs the recommended set-up on the original rooms. */
+function RS() { return VP.rooms ? VP.rooms.site() : SITE; }
+function SIG() { return VP.rooms ? VP.rooms.sig() : "base"; }
 function list() {
-  var L = SITE.presets.filter(function (p) { return st.include[p.id]; });
-  if (st.custom) L.push({ id: "custom", name: "Your set-up", what: "Built with the levers below.", setup: st.custom });
+  var site = RS(), sig = SIG();
+  var L = SITE.presets.filter(function (p) { return st.include[p.id]; }).map(function (p) { return { id: p.id, name: p.name, what: p.what, setup: p.setup, site: site, sig: sig }; });
+  if (st.custom) L.push({ id: "custom", name: "Your set-up", what: "Built with the levers below.", setup: st.custom, site: site, sig: sig });
+  if (sig !== "base") L.push({ id: "orig", ref: true, name: recP().name + " · original rooms", what: "For comparison: " + recP().name.toLowerCase() + " set-up on the " + SITE.stations.length + " rooms you started with.", setup: recP().setup, site: SITE, sig: "base" });
   return L;
 }
-function key(setup, day, n) { return JSON.stringify(setup) + "|" + day + "|" + n; }
+function key(p, day, n) { return JSON.stringify(p.setup) + "|" + day + "|" + n + "|" + p.sig; }
 function fmtv(m, v) { if (v == null || isNaN(v)) return "–"; if (M[m].pct) return (v * 100).toFixed(1) + "%"; if (M[m].num) return Math.round(v); return (v < 10 ? v.toFixed(1) : Math.round(v)) + " min"; }
 function tgt(m) { var t = M[m].target; return M[m].pct ? Math.round(t * 100) + "%" : t + " min"; }
 function meets(m, v) { var t = M[m].target; if (t == null) return null; return M[m].better === "high" ? v >= t : v <= t; }
@@ -61,15 +67,15 @@ function meets(m, v) { var t = M[m].target; if (t == null) return null; return M
 /* Run every included set-up (and day type for the matrix) in small chunks so the page stays responsive. */
 function runAll() {
   var jobs = [], days = st.matrix ? ["normal", "busy", "worst"] : [st.day];
-  list().forEach(function (p) { days.forEach(function (d) { if (!st.results[key(p.setup, d, st.n)]) jobs.push([p, d]); }); });
+  list().forEach(function (p) { days.forEach(function (d) { if (!st.results[key(p, d, st.n)]) jobs.push([p, d]); }); });
   if (!jobs.length) { VP.render(); return; }
   st.running = true; st.progress = 0; var total = jobs.length * st.n, doneN = 0;
   var acc = {};
   (function step() {
     var j = jobs[0]; if (!j) { st.running = false; VP.render(); return; }
-    var k = key(j[0].setup, j[1], st.n); acc[k] = acc[k] || [];
+    var k = key(j[0], j[1], st.n); acc[k] = acc[k] || [];
     var from = acc[k].length, until = Math.min(st.n, from + 4);
-    for (var i = from; i < until; i++) acc[k].push(SIM.measure(SIM.run(SIM.day(SITE, j[0].setup, j[1], i + 1))));
+    for (var i = from; i < until; i++) acc[k].push(SIM.measure(SIM.run(SIM.day(j[0].site, j[0].setup, j[1], i + 1))));
     doneN += until - from; st.progress = doneN / total;
     if (acc[k].length >= st.n) { st.results[k] = SIM.summarize(acc[k]); jobs.shift(); }
     VP.render();
@@ -87,14 +93,15 @@ function verdict(rows) {
 }
 
 function render() {
-  var rows = list().map(function (p) { return { p: p, res: st.results[key(p.setup, st.day, st.n)] }; });
-  var need = rows.some(function (r) { return !r.res; }) || (st.matrix && list().some(function (p) { return ["normal", "busy", "worst"].some(function (d) { return !st.results[key(p.setup, d, st.n)]; }); }));
+  var rows = list().map(function (p) { return { p: p, res: st.results[key(p, st.day, st.n)] }; });
+  var need = rows.some(function (r) { return !r.res; }) || (st.matrix && list().some(function (p) { return ["normal", "busy", "worst"].some(function (d) { return !st.results[key(p, d, st.n)]; }); }));
   if (need && !st.running) setTimeout(runAll, 0);
   var D = (SITE.days && SITE.days[st.day]) || SIM.DAYS[st.day];
   var h = '<div class="mdhead"><div><small>Model</small><b>' + esc(SITE.name) + "</b><span>" + esc(SITE.note) + '</span></div><div class="mdctl">' +
     '<div class="mseg" role="group" aria-label="Day">' + ["normal", "busy", "worst"].map(function (d) { var dd = (SITE.days && SITE.days[d]) || SIM.DAYS[d]; return '<button aria-pressed="' + (st.day === d) + '" data-a="mdday" data-v="' + d + '">' + esc(dd.label) + "</button>"; }).join("") + "</div>" +
     '<div class="mseg" role="group" aria-label="Days to simulate">' + [20, 40, 100].map(function (n) { return '<button aria-pressed="' + (st.n === n) + '" data-a="mdn" data-v="' + n + '">' + n + " days</button>"; }).join("") + "</div></div></div>" +
     '<p class="sub mddesc">' + esc(D.what || (st.day === "normal" ? "Walk-ins at the usual rate, no breaks." : st.day === "busy" ? "Walk-ins 30% above normal, with staff breaks." : "Busy day, plus emergencies at 30% of walk-ins, three 15-45 minute room outages and one room down from 11:00.")) + "</p>";
+  if (VP.rooms) h += '<div class="mdrooms">' + VP.rooms.card({ layout: recP().setup.layout }) + (VP.enabled("floor") ? '<p class="sub">Or edit rooms right on the floor: ' + K.btn("mdfloor", "Edit rooms on the floor", "sm", "") + "</p>" : "") + "</div>";
   if (st.running) h += '<div class="mdprog"><i style="width:' + Math.round(st.progress * 100) + '%"></i><span>Simulating ' + st.n + " days per set-up… " + Math.round(st.progress * 100) + "%</span></div>";
 
   var v = verdict(rows);
@@ -111,11 +118,11 @@ function render() {
   var bestOf = {}; ms.forEach(function (m) { var vals = rows.filter(function (r) { return r.res; }).map(function (r) { return r.res[m]; }); if (!vals.length || M[m].better === "info") return; if (Math.max.apply(null, vals) - Math.min.apply(null, vals) < 1e-9) return; bestOf[m] = M[m].better === "high" ? Math.max.apply(null, vals) : Math.min.apply(null, vals); });
   h += '<div class="mdtable"><table><thead><tr><th>Set-up</th>' + ms.map(function (m) { return "<th>" + esc(M[m].name) + "<small>" + esc(M[m].hint) + (M[m].target != null ? " · target " + tgt(m) : "") + "</small></th>"; }).join("") + "<th></th></tr></thead><tbody>" +
     rows.map(function (r) {
-      return '<tr class="' + (v && v.r === r ? "best" : "") + '"><th><b>' + esc(r.p.name) + "</b><small>" + esc(r.p.what) + "</small></th>" + ms.map(function (m) {
+      return '<tr class="' + (v && v.r === r ? "best" : "") + (r.p.ref ? " mdref" : "") + '"><th><b>' + esc(r.p.name) + "</b><small>" + esc(r.p.what) + "</small></th>" + ms.map(function (m) {
         if (!r.res) return '<td class="pend">…</td>';
         var x = r.res[m], ok = meets(m, x), top = bestOf[m] != null && Math.abs(x - bestOf[m]) < 1e-9;
         return '<td class="' + (ok === true ? "ok" : ok === false ? "no" : "") + (top ? " mbest" : "") + '">' + fmtv(m, x) + "</td>";
-      }).join("") + '<td><button class="btn sm" data-a="mdplay" data-v="' + r.p.id + '">' + ic("play") + "Play</button></td></tr>";
+      }).join("") + (r.p.ref ? "<td></td></tr>" : '<td><button class="btn sm" data-a="mdplay" data-v="' + r.p.id + '">' + ic("play") + "Play</button></td></tr>");
     }).join("") + "</tbody></table></div>";
   h += '<p class="sub mdkey"><span class="k ok"></span>meets the pilot target <span class="k no"></span>misses it <b>Bold</b> best of these set-ups</p>';
 
@@ -134,7 +141,7 @@ function render() {
   if (st.matrix) {
     var hm = SITE.id === "cop" ? "timeInDept" : "onTime", hm2 = SITE.id === "cop" ? "timeInDeptP90" : "walkAvg";
     h += '<div class="tblwrap"><table><thead><tr><th>Set-up</th>' + ["normal", "busy", "worst"].map(function (d) { var dd = (SITE.days && SITE.days[d]) || SIM.DAYS[d]; return "<th>" + esc(dd.label) + "<small>" + esc(M[hm].name) + " · " + esc(M[hm2].name) + "</small></th>"; }).join("") + "</tr></thead><tbody>" +
-      list().map(function (p) { return "<tr><th>" + esc(p.name) + "</th>" + ["normal", "busy", "worst"].map(function (d) { var x = st.results[key(p.setup, d, st.n)]; return "<td>" + (x ? fmtv(hm, x[hm]) + " · " + fmtv(hm2, x[hm2]) : "…") + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table></div>";
+      list().map(function (p) { return "<tr><th>" + esc(p.name) + "</th>" + ["normal", "busy", "worst"].map(function (d) { var x = st.results[key(p, d, st.n)]; return "<td>" + (x ? fmtv(hm, x[hm]) + " · " + fmtv(hm2, x[hm2]) : "…") + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table></div>";
   }
   h += "</div>";
 
@@ -151,8 +158,8 @@ function render() {
   return h;
 }
 function assumptions() {
-  var s = SITE, t = s.types, a = [];
-  a.push("Open " + hm(s.open) + " to " + hm(s.close) + "; " + s.stations.length + " rooms.");
+  var s = RS(), t = s.types, a = [];
+  a.push("Open " + hm(s.open) + " to " + hm(s.close) + "; " + s.stations.length + " rooms (" + s.stations.map(function (x) { return x.name; }).join(", ") + ")" + (SIG() !== "base" ? ", changed from the original " + SITE.stations.length + "; bookings follow the original diary" : "") + ".");
   a.push("Visit length (average, varies patient to patient): " + Object.keys(t).map(function (k) { return t[k].name + " " + t[k].dur + " min"; }).join(", ") + ".");
   if (s.booking) a.push("Booking grid: " + s.booking.lab.slot + "-minute lab slots in rooms 1-4, " + s.booking.ecg.slot + "-minute ECG slots.");
   if (s.clinicBooking) a.push("Booked in blocks of " + s.clinicBooking.size + " every " + s.clinicBooking.every + " minutes, two sessions.");
@@ -182,6 +189,7 @@ VP.component({
       st.custom = JSON.parse(JSON.stringify(p.setup));
     },
     mdlever: function (v) { var i = v.indexOf("|"); st.custom = JSON.parse(JSON.stringify(st.custom)); st.custom[v.slice(0, i)] = JSON.parse(v.slice(i + 1)); },
+    mdfloor: function () { if (VP.floor) { var F = VP.floor.state(); if (!F.edit) VP.act.fledit(); } VP.setView("floor", true); },
     mdplay: function (v) {
       var p = v === "custom" ? { id: "custom", setup: st.custom, name: "Your set-up" } : SITE.presets.filter(function (x) { return x.id === v; })[0];
       if (VP.floor) VP.floor.load(p, st.day);
