@@ -5,7 +5,6 @@ It sits **alongside** the existing Visit Pass demo (`/visit-pass/`) and the Card
 
 | Page | Path | What it is |
 |---|---|---|
-| **Lab day (game)** | `/visit-pass/lab/` | The simple way in: run one lab room for a morning, like a sim |
 | Simulator | `/visit-pass/simulator/` | Five playable scenarios, all role views on one event log |
 | Product page | `/visit-pass/overview/` | Public overview on the site template, generic BC wording |
 | Existing demo | `/visit-pass/` | Unchanged patient walkthrough, Play a day, modeller |
@@ -18,24 +17,9 @@ Nothing is sent anywhere or stored; the simulator writes no browser storage.
 
 | | |
 |---|---|
-| ![Lab day game](screens/lab-day.webp) | ![Hospital floor](screens/hospital-floor.webp) |
-| ![Patient pass](screens/patient-pass.webp) | ![Department queue](screens/department-queue.webp) |
-| ![Coordinator, late arrival](screens/coordinator-late.webp) | ![Debrief](screens/debrief.webp) |
-| ![Overview page](screens/overview.webp) | |
-
-## Lab day: the simple game
-
-`/visit-pass/lab/` is the easiest way to try Visit Pass. You are the lab team for one fictional morning
-(21 synthetic patients, 08:00 to about 09:10, a few walk-ins and one person without a phone).
-
-1. Press **Start the day**. Patients walk in through the entrance.
-2. A green diamond bobs over anyone who needs you. Click them and pick one big action:
-   *Check in at the desk*, *Check registration*, *Call to Chair N* or *Start blood draw*. Draws finish by themselves.
-3. Faces turn amber, then red, as waits grow. Click **Chair 3** to open it when it gets busy.
-4. At the end you get 1 to 3 stars, patients served, typical and longest wait, and the share who waited 15 minutes or less.
-
-It runs on the same event core as the simulator (`GAMES.labday` in `sim/scenarios.js`), so arrival,
-registration, readiness and service are still separate events. Scores are illustrative.
+| ![Hospital floor](screens/hospital-floor.webp) | ![Patient pass](screens/patient-pass.webp) |
+| ![Department queue](screens/department-queue.webp) | ![Coordinator, late arrival](screens/coordinator-late.webp) |
+| ![Debrief](screens/debrief.webp) | ![Overview page](screens/overview.webp) |
 
 ## Playing it like a sim
 
@@ -61,10 +45,8 @@ The simulator uses the existing demo's look: navy header, Slot IQ mark, teal gra
 | `sim/ui.js` | Browser UI, including the hospital floor. Every view renders from `derive(log, now)` |
 | `sim/sim.css` | Simulator styles |
 | `simulator/index.html` | Simulator page |
-| `lab/index.html`, `sim/labgame.js`, `sim/labgame.css` | Lab day game |
 | `overview/index.html` | Product page (uses `/assets/css/site.css` and the site nav and footer) |
 | `tests/sim-events.js` | Node unit and scenario tests for the core |
-| `tests/labgame.js` | Playwright test: plays a full Lab day and checks the score card |
 | `tests/sim-e2e.js` | Playwright tests: cross-view updates, all scenarios, 390px layout, overview copy and links |
 
 ## Architecture
@@ -209,10 +191,6 @@ node visit-pass/tests/sim-events.js
 
 ```bash
 NODE_PATH=$(npm root -g) node visit-pass/tests/sim-e2e.js
-```
-
-```bash
-NODE_PATH=$(npm root -g) node visit-pass/tests/labgame.js
 ```
 
 The existing suites (`engine.js`, `scheduler.js`, `labsim.js`, `e2e.js`, `cardiff.js`) are unchanged and still pass.
