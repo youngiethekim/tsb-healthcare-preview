@@ -16,6 +16,8 @@
  */
 (function (root) {
   "use strict";
+  // The Slot IQ engine (engine.js). Set-ups with algo "engine" let it decide who goes where.
+  var ENGINE = typeof module !== "undefined" && module.exports ? require("./engine.js") : root.SlotIQEngine;
 
   /* ---------- random numbers: seeded, so every set-up sees the same day ---------- */
   function rng(seed) { var s = seed >>> 0 || 1; return function () { s = (s + 0x6D2B79F5) >>> 0; var t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -114,10 +116,10 @@
         return q;
       }).filter(function (p) { return !(p.kind === "booked" && p.noShow); }).sort(function (a, b) { return a.arrive - b.arrive; });
     var stations = site.stations.map(function (s) { return { id: s.id, name: s.name, main: s.main, clinic: !!s.clinic, caps: caps[s.id], float: false, state: "free", pid: null, until: 0, deck: null, busy: 0, line: [], hold: false }; });
-    if (setup.float) stations.push({ id: "float", name: site.floatName || "Float station", main: "float", caps: allTypes(site), float: true, open: false, state: "closed", pid: null, until: 0, deck: null, busy: 0, line: [] });
+    if (setup.float && setup.algo !== "engine") stations.push({ id: "float", name: site.floatName || "Float station", main: "float", caps: allTypes(site), float: true, open: false, state: "closed", pid: null, until: 0, deck: null, busy: 0, line: [] });
     var has = {}; stations.forEach(function (s) { has[s.id] = 1; });
     var S = {
-      has: has, noRoom: 0, site: site, setup: setup, dayType: dayType, seed: seed, now: Math.min(site.open - 30, pts.length ? pts[0].arrive : site.open), pts: pts, stations: stations, next: 0,
+      has: has, noRoom: 0, eng: setup.algo === "engine" ? engineKinds(site, stations, setup) : null, site: site, setup: setup, dayType: dayType, seed: seed, now: Math.min(site.open - 30, pts.length ? pts[0].arrive : site.open), pts: pts, stations: stations, next: 0,
       desk: { queue: [], busyUntil: 0 }, queue: [], done: [], rebooked: 0, events: [], floatAt: null, walkSeen: 0, G: G, step: step, manual: !!setup.manual
     };
     return S;
@@ -133,6 +135,7 @@
   /* priority: lower is better. 0 emergency, 1 drop-off (if they skip the line), 2 booked, 3 walk-in */
   function prio(S, p) {
     var su = S.setup, t = p.tier;
+    if (su.algo === "engine") return p.arrivedAt; // the engine's order: who checked in first
     if (p.kind === "walkin" || p.lateWalkin) {
       var waited = S.now - p.waitFrom;
       if (su.algo === "alg3") t = Math.max(1, 3 - Math.floor(waited / 20));
@@ -148,7 +151,7 @@
     return true;
   }
   function due(S, p) { // may this patient be called now?
-    if (p.kind !== "booked" || p.lateWalkin || p.k > 0) return true;
+    if (p.kind !== "booked" || p.lateWalkin || p.k > 0 || S.setup.algo === "engine") return true;
     return S.setup.pull ? true : S.now >= p.appt;
   }
   function stationOpen(S, st) {
@@ -176,7 +179,8 @@
   }
   function join(S, p) { // the patient joins the queue for their next step
     if (!S.stations.some(function (st) { return !st.float && st.caps[typeNow(p)]; })) { p.state = "noroom"; p.doneAt = S.now; S.noRoom++; S.events.push([S.now, "noroom", p.id]); return; }
-    p.state = "waiting"; p.waitFrom = S.now;
+    p.state = "waiting"; p.waitFrom = S.now; S.dirty = true;
+    if (p.arrivedAt == null) p.arrivedAt = S.now; // checked in: the engine queues by this time
     if (p.k === 0) {
       if (p.kind === "emergency") { p.tier = 0; p.ref = p.arrive; }
       else if (S.setup.dropSkip && S.site.types[typeNow(p)].dropoff) { p.tier = 1; p.ref = p.arrive; }
@@ -206,6 +210,7 @@
     p.k++;
     if (p.k < p.steps.length) { join(S, p); p.walking = S.site.walk || 0; }
     else { p.state = "done"; p.doneAt = S.now; S.done.push(p); }
+    S.dirty = true;
   }
   function byId(S, id) { for (var i = 0; i < S.pts.length; i++) if (S.pts[i].id === id) return S.pts[i]; return null; }
 
@@ -228,10 +233,11 @@
       var q = S.desk.queue.shift(); q.deskWait = t - q.arrive; S.desk.busyUntil = t + (site.deskMinutes || 2); q.joinAt = S.desk.busyUntil; q.state = "atdesk";
     }
     S.pts.forEach(function (x) { if (x.state === "atdesk" && x.joinAt <= t) join(S, x); });
-    // visits ending
+    // visits ending. With the engine, each room that frees up dispatches at once, room by room (as engine.roomNext does).
+    var eng = S.eng && !S.manual;
     S.stations.forEach(function (st) {
       if (st.state === "in" && st.until <= t) {
-        if (S.manual) { st.state = "done"; } else finish(S, st);
+        if (S.manual) { st.state = "done"; } else { finish(S, st); if (eng) engineDispatch(S); }
       }
       if (st.state === "in") st.busy += S.step;
     });
@@ -240,7 +246,8 @@
       var fc = forecastTo(site, t), down = S.G.outages.some(function (o) { return t >= o[1] && t < o[2]; });
       if ((fc > 8 && S.walkSeen > 1.3 * fc) || down) { S.floatAt = t; S.stations.forEach(function (st) { if (st.float) { st.open = true; st.state = "free"; } }); S.events.push([t, "float"]); }
     }
-    if (!S.manual) dispatch(S);
+    if (eng) { var os = S.stations.map(function (st) { return stationOpen(S, st) ? 1 : 0; }).join(""); if (os !== S.openSig) { S.openSig = os; S.dirty = true; } if (S.dirty) engineDispatch(S); }
+    else if (!S.manual) dispatch(S);
     S.now += S.step;
   }
   function forecastTo(site, t) { var W = site.walkins || [], s = 0; for (var h = 0; h < W.length; h++) { var a = site.open + h * 60; if (t >= a + 60) s += W[h]; else if (t > a) s += W[h] * (t - a) / 60; } return s; }
@@ -267,6 +274,65 @@
         if (prio(S, p) < prio(S, st.deck)) { st.deck.deckAt = null; st.deck = p; p.deckAt = S.now; }
       });
   }
+  /* ---------- the Slot IQ engine deciding (set-ups with algo "engine") ---------- */
+  /* The engine gives each room one appointment type. Rooms that do the same tests are one type here
+     (e.g. "lab+paed+drop" for the blood rooms); with a named clinician, each consulting room is its own type. */
+  function engineKinds(site, stations, setup) {
+    var room = {}, dur = {}, byType = {}, clinic = [];
+    stations.forEach(function (st) {
+      if (st.float) return;
+      var caps = (st.caps ? Object.keys(st.caps) : []).sort(), k = setup.named && st.clinic ? st.main + "@" + st.id : caps.join("+");
+      room[st.id] = k; if (dur[k] == null) dur[k] = site.types[st.main].dur;
+      caps.forEach(function (t) { if (!byType[t]) byType[t] = k; });
+      if (st.clinic) clinic.push(st.id);
+    });
+    var types = Object.keys(dur).map(function (k) { return { id: k, name: k, dur: dur[k] }; });
+    return { room: room, dur: dur, byType: byType, clinic: clinic, E: ENGINE.create({ types: types, rooms: [], onDeck: !!setup.onDeck, rules: [] }) };
+  }
+  function engineKindOf(S, p) {
+    var K = S.eng, t = typeNow(p);
+    if (S.setup.named && p.clinician && K.clinic.length && S.site.types[t] && K.clinic.some(function (id) { return stMainOf(S, id) === t; })) {
+      var id = S.has[p.clinician] ? p.clinician : K.clinic[Math.abs(hashId(p.id)) % K.clinic.length];
+      return K.room[id];
+    }
+    return K.byType[t];
+  }
+  function stMainOf(S, id) { for (var i = 0; i < S.stations.length; i++) if (S.stations[i].id === id) return S.stations[i].main; return null; }
+  function hashId(s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h; }
+  /* Build the engine's state from the floor, let engine.dispatch() decide, and carry out its calls and decks. */
+  function engineDispatch(S) {
+    S.dirty = false;
+    var K = S.eng, E = K.E, now = S.now, rooms = [], pts = [], inEng = {};
+    S.stations.forEach(function (st) {
+      if (st.float || !K.room[st.id]) return;
+      if (st.state === "free" && !stationOpen(S, st)) { if (st.deck) { st.deck.deckAt = null; st.deck = null; } return; } // a closed room takes nobody
+      var r = { id: st.id, name: st.name, type: K.room[st.id], state: "free", pid: null, since: 0 };
+      if (st.state === "in") { var q = byId(S, st.pid), walking = now < q.startAt; r.state = walking ? "called" : "in"; r.pid = q.id; r.since = walking ? q.calledAt : q.startAt; }
+      if (st.deck && st.deck.state === "waiting") r.deck = st.deck.id;
+      rooms.push(r); inEng[st.id] = 1;
+    });
+    S.pts.forEach(function (p) {
+      if (p.state !== "waiting" && p.state !== "called") return;
+      var kind = engineKindOf(S, p); if (!kind) return;
+      var f = S.site.types[typeNow(p)].dur / K.dur[kind], step = { type: kind, status: "todo", room: null, calledAt: null, start: null, end: null, d: K.dur[kind] * f };
+      var e = { id: p.id, call: p.code || p.id, state: "waiting", arrivedAt: p.arrivedAt, cur: null, bump: null, f: f, steps: [step] };
+      if (p.state === "called") { var walking = now < p.startAt; e.state = walking ? "called" : "in"; e.cur = p.station; step.status = e.state; step.room = p.station; step.calledAt = p.calledAt; step.start = walking ? null : p.startAt; }
+      else { var dk = null; S.stations.forEach(function (st) { if (st.deck === p && inEng[st.id]) dk = st.id; }); if (dk) e.deck = dk; }
+      pts.push(e);
+    });
+    var ES = { now: now, rules: {}, rooms: rooms, patients: pts, log: [] };
+    E.dispatch(ES);
+    ES.rooms.forEach(function (r) { // the engine's calls
+      var st = stOf(S, r.id);
+      if (r.state === "called" && r.pid !== st.pid) { var p = byId(S, r.pid); start(S, st, p, p.deckAt != null ? (S.site.deckDelay != null ? S.site.deckDelay : 0.2) : callDelay(S)); }
+    });
+    ES.rooms.forEach(function (r) { // and its decks
+      var st = stOf(S, r.id), want = r.deck ? byId(S, r.deck) : null;
+      if (st.deck !== want) { if (st.deck && st.deck.state === "waiting") st.deck.deckAt = null; st.deck = want; if (want && want.deckAt == null) want.deckAt = now; }
+    });
+  }
+  function stOf(S, id) { for (var i = 0; i < S.stations.length; i++) if (S.stations[i].id === id) return S.stations[i]; return null; }
+
   function callDelay(S) { return S.setup.callDelay != null ? S.setup.callDelay : (S.site.callDelay != null ? S.site.callDelay : 1); }
 
   /* ---------- manual play (the live floor in Manual mode) ---------- */

@@ -53,6 +53,8 @@
   LAB.presets = [
     { id: "lines", short: "Line per room", name: "Separate line per room", what: "No Slot IQ: a line at each room, strict appointment times, nobody on deck.",
       setup: extend(BASE, { queue: "separate", onDeck: false, buffer: 10, pull: false }) },
+    { id: "slotiq", short: "Slot IQ", name: "Slot IQ (our engine)", what: "Our queuing method, decided by the Slot IQ engine itself: one pooled queue in check-in order. Every busy room holds one patient on deck, who goes straight in when the room frees; the deck goes to the room expected to free up first; a free room can take the patient on deck at another room of the same kind.",
+      setup: extend(BASE, { algo: "engine" }) },
     { id: "alg1", short: "Algorithm 1", name: "Shared queue (Algorithm 1)", what: "Slot IQ as often first set up: one shared queue, Algorithm 1 (strict tiers), one on deck per room, rooms by test type, breaks not blocked.",
       setup: extend(BASE, {}) },
     { id: "alg3", short: "Algorithm 3", name: "Shared queue + Algorithm 3", what: "As Algorithm 1, but walk-ins move up one level per 20 minutes waited.",
@@ -103,11 +105,11 @@
       worst:  { label: "Worst day", what: "Busy day, plus an ECG room out of action from 11:00 to 13:00 and two clinicians starting 30 minutes late", size: 1.2, dur: 1.15, breaks: false, outages: 0, down: "g2", downAt: 660, downFor: 120, lateStart: ["c1", "c2"], lateBy: 30 }
     }
   };
-  var CBASE = { queue: "shared", algo: "alg1", onDeck: true, buffer: 10, pull: true, grace: null, dropSkip: false, layout: "default", breaksBlocked: false, lengthAware: false, float: false, checkin: "kiosk", named: true, stagger: false };
+  var CBASE = { queue: "shared", algo: "engine", onDeck: true, buffer: 10, pull: true, grace: null, dropSkip: false, layout: "default", breaksBlocked: false, lengthAware: false, float: false, checkin: "kiosk", named: true, stagger: false };
   COP.presets = [
     { id: "today", short: "Today", name: "Today (as described)", what: "Front-desk check-in by a coordinator, patients called by name to each room, booked to a named clinician, blocks of 5 every 15 minutes.",
-      setup: extend(CBASE, { checkin: "desk", onDeck: false, callDelay: 1.5 }) },
-    { id: "slotiq", short: "Slot IQ", name: "Slot IQ", what: "Kiosk check-in, one shared queue per step, one patient on deck at each room, called by number. Still a named clinician.",
+      setup: extend(CBASE, { algo: "alg1", checkin: "desk", onDeck: false, callDelay: 1.5 }) },
+    { id: "slotiq", short: "Slot IQ", name: "Slot IQ (our engine)", what: "Kiosk check-in, then the Slot IQ engine decides: one queue per step in check-in order, one patient on deck at each busy room who goes straight in when it frees, called by number. Still a named clinician.",
       setup: extend(CBASE, {}) },
     { id: "pooled", short: "Next free clinician", name: "Slot IQ + next free clinician", what: "As Slot IQ, but the review is with the next free clinician in the session (if clinically acceptable).",
       setup: extend(CBASE, { named: false }) },

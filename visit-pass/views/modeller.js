@@ -33,7 +33,7 @@ var LEVERS = SITE.id === "cop" ? [
   ["buffer", "Arrive early", [[0, "0"], [10, "10 min"], [15, "15 min"]]]
 ] : [
   ["queue", "Queue", [["separate", "Line per room"], ["shared", "One shared"]]],
-  ["algo", "Priority", [["alg1", "Algorithm 1"], ["alg3", "Algorithm 3"], ["cap30", "30-min cap"]]],
+  ["algo", "Priority", [["engine", "Slot IQ engine"], ["alg1", "Algorithm 1"], ["alg3", "Algorithm 3"], ["cap30", "30-min cap"]]],
   ["onDeck", "On deck", [[false, "Off"], [true, "On"]]],
   ["buffer", "Check in early", [[0, "0"], [10, "10 min"], [15, "15 min"]]],
   ["pull", "Early patients", [[false, "Strict times"], [true, "Pull forward"]]],
@@ -171,7 +171,7 @@ function assumptions() {
   return a;
 }
 function hm(t) { return K.fmt(t); }
-function recP() { return SITE.presets.filter(function (p) { return p.id === "rec" || p.id === "slotiq"; })[0] || SITE.presets[0]; }
+function recP() { return SITE.presets.filter(function (p) { return p.id === "slotiq"; })[0] || SITE.presets[0]; } // our engine
 
 
 VP.component({
