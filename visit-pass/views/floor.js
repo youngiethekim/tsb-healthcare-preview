@@ -23,7 +23,8 @@ var AMBER = 8, RED = 15, LATE_OUT = 3;
 
 var F = { preset: defaultPreset(), dayType: "normal", seed: 1, mode: "auto", speed: 2, running: false, S: null, codes: {}, disp: {}, chairs: {}, log: [], lastReal: 0, acc: 0, end: null, stars: 0, sel: null, edit: false, menu: null, phit: [], ghosts: [] };
 function RS() { return VP.rooms ? VP.rooms.site() : SITE; }
-function defaultPreset() { return SITE.presets.filter(function (p) { return p.id === "rec" || p.id === "slotiq"; })[0] || SITE.presets[0]; }
+function defaultPreset() { return slotiqP(); }
+function slotiqP() { return SITE.presets.filter(function (p) { return p.id === "slotiq"; })[0] || SITE.presets[0]; } // our engine
 function setupOf() { var s = JSON.parse(JSON.stringify(F.preset.setup)); s.manual = F.mode === "manual"; return s; }
 
 /* ---------- a fresh day ---------- */
@@ -82,7 +83,7 @@ function finishDay() {
   var S = F.S; F.running = false;
   var mine = SIM.summarize([SIM.measure(S)]);
   var ref = null;
-  if (F.mode === "manual") { var s2 = setupOf(); s2.manual = false; ref = SIM.summarize([SIM.measure(SIM.run(SIM.day(RS(), s2, F.dayType, F.seed)))]); }
+  if (F.mode === "manual") { var s2 = JSON.parse(JSON.stringify(slotiqP().setup)); s2.manual = false; ref = SIM.summarize([SIM.measure(SIM.run(SIM.day(RS(), s2, F.dayType, F.seed)))]); }
   F.end = { mine: mine, ref: ref, stars: ref ? stars(mine, ref) : 0 };
   F.menu = null;
   VP.render();

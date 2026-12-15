@@ -294,6 +294,32 @@ set-up, not luck. A busy day contains the normal day's walk-ins plus extras.
   over forecast or a room goes down; desk or kiosk check-in; named or next-free
   clinician; staggered or block booking.
 
+### Slot IQ (our engine): the floor uses our exact queuing method
+
+The **Slot IQ (our engine)** set-up (`algo: "engine"`) is the default on Play a day, the
+one you play against in Manual, and the reference row in the modeller. With it, the
+simulator does not rank anyone itself: at each moment it hands the floor to
+`engine.js` and carries out what `engine.dispatch()` decides, at the same rhythm as
+the demo (arrivals join; each room that frees up dispatches at once, room by room;
+then one more dispatch). That is the method the Laravel build must reproduce:
+
+- One pooled queue, in check-in order (staff can bump one person).
+- Every busy room holds one patient **on deck**, by its door. When the room frees,
+  the on-deck patient goes straight in and the next patient takes the deck.
+- Decks are filled at the room expected to free up first.
+- A free room with no deck of its own may take the patient on deck at another room
+  of the same kind, so nobody waits at a busy door while a room of that kind is free.
+
+The engine gives each room one appointment type, so rooms that do the same tests
+count as one type (the blood rooms do lab, paediatric and drop-off; the ECG room
+does ECG); with a named clinician, each consulting room is its own type. The engine
+has no notion of a closed room, so a room on a break or down is hidden from it
+until it reopens. `tests/labsim.js` runs `engine.js` on its own on the same days
+and checks that every call on the floor matches it.
+
+The other set-ups (Algorithm 1 and 3, Recommended, + float) are the queue design
+review's variants, kept for comparison.
+
 ### Playing it like a sim, and changing the rooms
 
 In **Play a day**, choose a set-up and a day type, then **Manual**:
