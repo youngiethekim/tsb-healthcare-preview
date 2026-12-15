@@ -278,7 +278,7 @@ function draw(cv, dt) {
   // walls along the back and left
   box(130, -8, L.W - 130, 8, 3.2, "#c7d6de"); box(-8, -8, 8, L.H, 3.2, "#c7d6de");
   // rooms
-  var hit = [];
+  var hit = [], deckTags = [];
   S.stations.forEach(function (st) {
     var q = L.pos[st.id]; if (!q) return;
     var open = SIM.stationOpen(S, st), closed = !open && st.state !== "in" && st.state !== "done";
@@ -306,9 +306,13 @@ function draw(cv, dt) {
     text(l1, 8, 25, 9.5, c1, "left", 800);
     ctx.fillStyle = "#d4e2e8"; rr(6, 31, 88, 4.5, 2.2); ctx.fill();
     if (st.state === "in" && p && now >= p.startAt) { var f = Math.min(1, (now - p.startAt) / Math.max(0.1, st.until - p.startAt)); ctx.fillStyle = "#178099"; rr(6, 31, Math.max(5, 88 * f), 4.5, 2.2); ctx.fill(); }
-    if (S.setup.onDeck && !closed) text(st.deck ? "On deck: " + code(st.deck) : "On deck: empty", 6, 43.5, 7.5, "#4b6373", "left", 700);
+    if (S.setup.onDeck && !closed) text(st.deck ? "On deck: " + code(st.deck) : "On deck: nobody", 6, 44, 8.5, st.deck ? "#0f5f74" : "#4b6373", "left", 800);
     ctx.restore();
     hit.push({ st: st.id, poly: [iso(q.x, q.y, 0), iso(q.x + RW, q.y, 0), iso(q.x + RW, q.y + RD, 0), iso(q.x, q.y + RD, 0)] });
+    // the on-deck spot just outside the door: filled when someone is waiting there to go in next
+    if (S.setup.onDeck && !closed) { var dp = !!st.deck; if (!dp) ctx.setLineDash([4, 3]);
+      flat(q.x + 46, q.y + RD + 4, 34, 34, 0, dp ? "rgba(15,95,116,.22)" : "rgba(15,95,116,.06)", "#0f5f74", dp ? 2.2 : 1.3); ctx.setLineDash([]);
+      deckTags.push({ x: q.x + 66, y: q.y + RD + 52, on: dp }); }
   });
   // ghost tiles: "+ Add room" while editing
   F.ghosts.forEach(function (g) {
@@ -346,6 +350,7 @@ function draw(cv, dt) {
     add(d.x + d.y + 0.5, function () { person(d.x, d.y, { pid: t.out ? null : id, shirt: p.kind === "emergency" ? "#b42318" : tcol, skin: TONES[hashOf(id) % TONES.length], ph: hashOf(id) % 7, walk: moving, sit: t.sit && !moving, z: t.sit && !moving ? t.z : 0, label: code(p), badge: !moving && wait != null ? wait : null, mood: !moving && wait != null && wait >= AMBER ? moodOf(wait) : null, need: need[id] && !moving, ring: sel ? "#0a2740" : ring, flag: p.kind === "emergency" && (t.wait || t.deck) }); });
   });
   Object.keys(F.disp).forEach(function (id) { if (!seen[id]) delete F.disp[id]; });
+  deckTags.forEach(function (g) { add(g.x + g.y + 20, function () { var c = iso(g.x, g.y, 0); pill(c[0], c[1], "ON DECK", g.on ? "#0f5f74" : "rgba(255,255,255,.85)", g.on ? "#ffffff" : "#0f5f74", 7.5, g.on ? null : "#0f5f74"); }); });
   items.sort(function (a, b) { return a[0] - b[0]; }).forEach(function (e) { e[1](); });
   // waiting room display on the left wall
   poly([iso(0, L.top - 6, 2.6), iso(0, L.top + 110, 2.6), iso(0, L.top + 110, 1.1), iso(0, L.top - 6, 1.1)], "#0a2740", "#06192b", 2);
